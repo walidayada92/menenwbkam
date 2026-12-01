@@ -3,6 +3,20 @@ import { setTimeout } from 'node:timers/promises';
 import { prisma } from '@menenwbkam/database';
 import { scheduleDue } from './pipeline-scheduler';
 async function main() {
+  if (process.argv.includes('--once')) {
+    try {
+      console.log(
+        JSON.stringify(
+          await scheduleDue({
+            sourcesOnly: process.argv.includes('--sources-only'),
+          }),
+        ),
+      );
+    } finally {
+      await prisma.$disconnect();
+    }
+    return;
+  }
   const controller = new AbortController();
   process.once('SIGINT', () => controller.abort());
   process.once('SIGTERM', () => controller.abort());

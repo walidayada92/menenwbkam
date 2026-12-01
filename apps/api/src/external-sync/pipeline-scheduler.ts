@@ -9,19 +9,22 @@ import { enqueue } from './job-queue';
 import { hostRetryAt, nextCrawl } from './crawl-policy';
 import { stores, Store } from './public-store';
 
-export async function scheduleDue() {
+export async function scheduleDue({ sourcesOnly = false } = {}) {
   const now = new Date();
   const limits = await prisma.externalHostThrottle.findMany();
   const pausedUntil = new Map(
     limits.map((row) => [row.host, hostRetryAt(row, now.getTime())]),
   );
   const [discoveries, sources] = await Promise.all([
-    prisma.externalDiscovery.findMany({
-      where: { enabled: true, nextRunAt: { lte: now } },
-      take: 100,
-    }),
+    sourcesOnly
+      ? Promise.resolve([])
+      : prisma.externalDiscovery.findMany({
+          where: { enabled: true, nextRunAt: { lte: now } },
+          take: 100,
+        }),
     prisma.externalSource.findMany({
       where: { enabled: true, nextRunAt: { lte: now } },
+      orderBy: [{ nextRunAt: 'asc' }, { id: 'asc' }],
       take: 100,
     }),
   ]);
