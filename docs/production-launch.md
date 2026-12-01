@@ -60,6 +60,7 @@ and builds the API. Prefer the same region as PostgreSQL and the frontend runtim
 | Variable | Value |
 | --- | --- |
 | `DATABASE_URL` | Production PostgreSQL URL using verified TLS; use provider pooling |
+| `NODE_OPTIONS` | `--experimental-require-module` for NestJS 12 on Vercel Functions |
 | `API_PROXY_SECRET` | Same server-only random secret as web |
 | `WEB_ORIGIN` | Confirmed frontend origin |
 | `PUBLIC_DISCOVERY_ENABLED` | `false` for launch |
@@ -67,6 +68,10 @@ and builds the API. Prefer the same region as PostgreSQL and the frontend runtim
 | `EXTERNAL_BROWSER_ENABLED` | `false` on the request-serving API |
 
 The API fails startup if the production proxy secret is missing or too short.
+Vercel disables loading ES modules through CommonJS `require()` by default.
+The Node option above enables it for the API's CommonJS build and NestJS 12.
+When using Prisma Postgres, use the provider's pooled URL for the API
+deployment and the direct URL as `DATABASE_URL` when running migrations.
 Only health routes accept unauthenticated requests. The frontend proxy is an exact
 allowlist and does not forward authentication/session cookies or marketplace paths.
 If Vercel Deployment Protection protects the API, configure supported service access
