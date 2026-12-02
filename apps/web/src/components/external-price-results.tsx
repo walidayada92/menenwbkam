@@ -321,8 +321,8 @@ function PriceTable({
           {!result.total ? (
             <p className="empty">
               {ar
-                ? "لا توجد أسعار مطابقة محفوظة حاليًا."
-                : "No matching monitored prices yet."}
+                ? "لا توجد أسعار مطابقة تم التحقق منها خلال آخر ٢٤ ساعة."
+                : "No matching prices checked in the past 24 hours."}
             </p>
           ) : (
             <>
