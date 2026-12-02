@@ -147,6 +147,7 @@ describe('Public external price comparison', () => {
     expect(result.listings[0]).toEqual({
       id: 'listing',
       price: '3549.00',
+      priceFresh: false,
       store: 'ALMANEA',
       title: 'Apple iPhone 16, 128GB, 5G – Pink',
       titleLocalized: true,

@@ -1,28 +1,44 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import type { Metadata } from "next";
+import { cache } from "react";
 import { catalog } from "@/lib/api";
 import { ExternalPriceResults } from "@/components/external-price-results";
-export default async function ExactComparison({
-  params,
-}: {
+type Props = {
   params: Promise<{ locale: string; id: string }>;
-}) {
-  const { locale, id } = await params;
-  let product: {
-    id: string;
-    title: string;
-    attributes: Record<string, string | number>;
-  };
+};
+
+const getProduct = cache(async (id: string) => {
   try {
-    product = await catalog(`comparison-products/${encodeURIComponent(id)}`);
+    return await catalog<{ id: string; title: string }>(
+      `comparison-products/${encodeURIComponent(id)}`,
+    );
   } catch {
     notFound();
   }
+});
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { locale, id } = await params;
+  const product = await getProduct(id);
+  const path = "/compare/" + encodeURIComponent(product.id);
+  return {
+    title: product.title,
+    alternates: {
+      canonical: "/" + locale + path,
+      languages: { ar: "/ar" + path, en: "/en" + path },
+    },
+  };
+}
+
+export default async function ExactComparison({ params }: Props) {
+  const { locale, id } = await params;
+  const product = await getProduct(id);
   const ar = locale === "ar";
   return (
     <section className="content">
       <Link href={`/${locale}`}>{ar ? "العودة للبحث" : "Back to search"}</Link>
-      <h1>{ar ? "مقارنة المنتج المطابق" : "Exact product comparison"}</h1>
+      <h1>{product.title}</h1>
       <p>
         {ar
           ? "هذه العروض مرتبطة بنفس هوية المنتج وحالته. تحقق من الشحن والضمان في المتجر."

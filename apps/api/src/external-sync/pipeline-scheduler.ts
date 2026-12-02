@@ -11,6 +11,7 @@ import { stores, Store } from './public-store';
 
 export async function scheduleDue({ sourcesOnly = false } = {}) {
   const now = new Date();
+  const supportedStores = Object.keys(stores);
   const limits = await prisma.externalHostThrottle.findMany();
   const pausedUntil = new Map(
     limits.map((row) => [row.host, hostRetryAt(row, now.getTime())]),
@@ -19,11 +20,20 @@ export async function scheduleDue({ sourcesOnly = false } = {}) {
     sourcesOnly
       ? Promise.resolve([])
       : prisma.externalDiscovery.findMany({
-          where: { enabled: true, nextRunAt: { lte: now } },
+          where: {
+            enabled: true,
+            store: { in: supportedStores },
+            nextRunAt: { lte: now },
+          },
+          orderBy: [{ nextRunAt: 'asc' }, { id: 'asc' }],
           take: 100,
         }),
     prisma.externalSource.findMany({
-      where: { enabled: true, nextRunAt: { lte: now } },
+      where: {
+        enabled: true,
+        store: { in: supportedStores },
+        nextRunAt: { lte: now },
+      },
       orderBy: [{ nextRunAt: 'asc' }, { id: 'asc' }],
       take: 100,
     }),

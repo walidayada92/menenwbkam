@@ -12,6 +12,7 @@ import {
 import { Transform, Type } from 'class-transformer';
 import { prisma } from '@menenwbkam/database';
 import { indexedPage } from './search-index';
+import { OFFER_MAX_AGE_MS } from './offer-freshness';
 import {
   requestSearchDiscovery,
   SearchStore,
@@ -130,6 +131,7 @@ export class ExternalPricesController {
   }
 
   @Get() async search(@Query() query: ExternalPricesQuery) {
+    const freshSince = Date.now() - OFFER_MAX_AGE_MS;
     const { ids, total, pageSize, totalPages, page } = await indexedPage(
       query.q,
       query.page || 1,
@@ -171,6 +173,7 @@ export class ExternalPricesController {
         .sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id))
         .map(({ source, titleEn, titleAr, urlEn, urlAr, ...listing }) => ({
           ...listing,
+          priceFresh: (listing.lastSeenAt?.getTime() ?? 0) >= freshSince,
           title:
             query.locale === 'ar'
               ? titleAr || listing.title

@@ -3,15 +3,10 @@ import { setTimeout } from 'node:timers/promises';
 import { prisma } from '@menenwbkam/database';
 import { scheduleDue } from './pipeline-scheduler';
 async function main() {
+  const options = { sourcesOnly: process.argv.includes('--sources-only') };
   if (process.argv.includes('--once')) {
     try {
-      console.log(
-        JSON.stringify(
-          await scheduleDue({
-            sourcesOnly: process.argv.includes('--sources-only'),
-          }),
-        ),
-      );
+      console.log(JSON.stringify(await scheduleDue(options)));
     } finally {
       await prisma.$disconnect();
     }
@@ -24,9 +19,16 @@ async function main() {
   try {
     while (!controller.signal.aborted) {
       try {
-        console.log(JSON.stringify(await scheduleDue()));
-      } catch {
-        console.error('Scheduling failed; retrying next tick');
+        console.log(JSON.stringify(await scheduleDue(options)));
+      } catch (error) {
+        console.error(
+          'Scheduling failed; retrying next tick',
+          error && typeof error === 'object' && 'code' in error
+            ? error.code
+            : error instanceof Error
+              ? error.name
+              : 'Unknown error',
+        );
       }
       try {
         await setTimeout(60000, undefined, { signal: controller.signal });

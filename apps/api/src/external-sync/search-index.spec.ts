@@ -1,6 +1,16 @@
 import { describe, it, expect } from 'vitest';
-import { autocompleteTokens, normalizeSearch } from './search-index';
+import {
+  autocompleteTokens,
+  exactPhoneModel,
+  normalizeSearch,
+} from './search-index';
 describe('Indexed bilingual search normalization', () => {
+  it('keeps base, e, and Pro Max searches distinct and leaves accessories alone', () => {
+    expect(exactPhoneModel('iPhone 17 256GB')).toBe('17');
+    expect(exactPhoneModel('iphone17e')).toBe('17e');
+    expect(exactPhoneModel('آيفون ١٧ برو ماكس ٢٥٦ جيجا')).toBe('17 pro max');
+    expect(exactPhoneModel('iPhone 17 case')).toBeNull();
+  });
   it('prefix matches the last word and removes query operators', () => {
     expect(autocompleteTokens('iphone 1')).toBe('iphone & 1:*');
     expect(autocompleteTokens('tv | !:*')).toBe('tv:*');

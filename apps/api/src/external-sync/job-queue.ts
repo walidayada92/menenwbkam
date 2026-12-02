@@ -36,7 +36,7 @@ export async function claimJob(
     WITH candidate AS (
       SELECT id FROM "ExternalJob" WHERE kind IN (${Prisma.join(kinds)}) AND attempts < "maxAttempts"
       AND ((status='WAITING' AND "availableAt" <= NOW()) OR (status='RUNNING' AND "lockedUntil" < NOW()))
-      ORDER BY CASE kind WHEN 'INDEX' THEN 0 WHEN 'MATCH' THEN 1 WHEN 'DISCOVER' THEN 2 ELSE 3 END,
+      ORDER BY CASE kind WHEN 'INDEX' THEN 0 WHEN 'MATCH' THEN 1 WHEN 'SYNC' THEN 2 ELSE 3 END,
         "availableAt", "createdAt", id FOR UPDATE SKIP LOCKED LIMIT 1
     ) UPDATE "ExternalJob" j SET status='RUNNING', attempts=j.attempts+1, "leaseToken"=${token},
       "lockedUntil"=NOW()+INTERVAL '30 minutes', "updatedAt"=NOW()

@@ -25,3 +25,6 @@ export function accessoryExclusion(query: string): string | null {
     return tvAccessoryPattern;
   return null;
 }
+export const phoneListingAccessoryPattern =
+  phoneAccessoryPattern +
+  '|(^|[^a-z])armorpro([^a-z]|$)|[234][ -]+in[ -]+1[ ,]+combo';

@@ -1,6 +1,26 @@
 import { prisma, Prisma } from '@menenwbkam/database';
 import { searchIntent } from '../catalog/search-intent';
-import { accessoryExclusion } from '../catalog/product-search';
+import {
+  accessoryExclusion,
+  phoneListingAccessoryPattern,
+  phoneOnlySearch,
+} from '../catalog/product-search';
+import { OFFER_MAX_AGE_MS } from './offer-freshness';
+const phoneModelPattern =
+  '(?:^| )iphone ?([0-9]{1,2}(?:e| pro max| pro| plus| mini)?)(?: |$)';
+
+export function exactPhoneModel(query: string) {
+  if (!phoneOnlySearch(query)) return null;
+  return (
+    normalizeSearch(query).match(new RegExp(phoneModelPattern))?.[1] ?? null
+  );
+}
+
+function listingAccessoryExclusion(query: string) {
+  return phoneOnlySearch(query)
+    ? phoneListingAccessoryPattern
+    : accessoryExclusion(query);
+}
 
 export function normalizeSearch(value: string) {
   return value
@@ -22,6 +42,7 @@ export function normalizeSearch(value: string) {
     .replace(/وردي|بينك/g, ' pink ')
     .replace(/أخضر|اخضر/g, ' green ')
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .replace(/\biphone(?=\d)/g, 'iphone ')
     .trim()
     .replace(/\s+/g, ' ');
 }
@@ -39,7 +60,7 @@ export async function externalSuggestions(query: string) {
   if (query.trim().length < 2) return [];
   const tokens = autocompleteTokens(query);
   if (!tokens) return [];
-  const exclusion = accessoryExclusion(query);
+  const exclusion = listingAccessoryExclusion(query);
   const rows = await prisma.$queryRaw<
     { id: string; title: string }[]
   >(Prisma.sql`
@@ -85,7 +106,7 @@ export async function indexListing(listingId: string) {
 export async function indexedMatches(query: string) {
   const text = normalizeSearch(searchIntent(query).query);
   if (!text) return [];
-  const accessoryPattern = accessoryExclusion(query);
+  const accessoryPattern = listingAccessoryExclusion(query);
   const exclusion = accessoryPattern
     ? Prisma.sql`AND text !~* ${accessoryPattern}`
     : Prisma.empty;
@@ -104,7 +125,9 @@ export async function indexedPage(
 ) {
   const text = normalizeSearch(searchIntent(query).query),
     pageSize = 20;
-  const accessoryPattern = accessoryExclusion(query);
+  const accessoryPattern = listingAccessoryExclusion(query);
+  const phoneModel = productId ? null : exactPhoneModel(query);
+  const freshSince = new Date(Date.now() - OFFER_MAX_AGE_MS);
   if (!text && !productId)
     return { ids: [] as string[], total: 0, page: 1, totalPages: 1, pageSize };
   return prisma.$transaction(
@@ -114,6 +137,7 @@ export async function indexedPage(
         : Prisma.sql`d.tokens @@ plainto_tsquery('simple', ${text})`;
       const from = Prisma.sql`FROM "ExternalSearchDocument" d JOIN "ExternalListing" l ON l.id=d."listingId"
       WHERE ${criterion} AND l.status='ACTIVE' AND l.currency='SAR' AND l.price IS NOT NULL
+      ${phoneModel ? Prisma.sql`AND substring(d.text FROM ${phoneModelPattern}) = ${phoneModel}` : Prisma.empty}
       ${store ? Prisma.sql`AND EXISTS (SELECT 1 FROM "ExternalSource" s WHERE s.id=l."sourceId" AND s.store=${store})` : Prisma.empty}
       ${!productId && accessoryPattern ? Prisma.sql`AND concat_ws(' ', l.title, l."titleEn", l."titleAr") !~* ${accessoryPattern}` : Prisma.empty}`;
       const count = await tx.$queryRaw<{ count: bigint }[]>(
@@ -127,7 +151,7 @@ export async function indexedPage(
           ? Prisma.sql`l.price DESC, l.id ASC`
           : sort === 'available'
             ? Prisma.sql`CASE WHEN l.availability IN ('InStock', 'LimitedAvailability') THEN 0 WHEN l.availability IN ('OutOfStock', 'SoldOut', 'Discontinued') THEN 2 ELSE 1 END, l.price ASC, l.id ASC`
-            : Prisma.sql`l.price ASC, l.id ASC`;
+            : Prisma.sql`CASE WHEN l."lastSeenAt" >= ${freshSince} AND l.availability IN ('InStock', 'LimitedAvailability') THEN 0 ELSE 1 END, l.price ASC, l.id ASC`;
       const ids = await tx.$queryRaw<{ id: string }[]>(
         Prisma.sql`SELECT l.id ${from} ORDER BY ${ordering} LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`,
       );

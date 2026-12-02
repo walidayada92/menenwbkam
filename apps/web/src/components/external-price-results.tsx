@@ -20,6 +20,7 @@ type Result = {
     currency: string;
     availability: string;
     lastSeenAt: string | null;
+    priceFresh: boolean;
     store: string;
     matchStatus?: string;
     comparisonProductId?: string | null;
@@ -168,7 +169,9 @@ function PriceTable({
             {
               value: "price_asc",
               label: ar ? "أقل سعر" : "Lowest price",
-              note: ar ? "قارن الأسعار" : "Compare prices",
+              note: ar
+                ? "العروض المتاحة والمحدّثة أولاً"
+                : "Fresh in-stock offers first",
             },
             {
               value: "available",
@@ -346,7 +349,13 @@ function PriceTable({
                     "Discontinued",
                   ].includes(listing.availability);
                   const best =
-                    sort === "price_asc" && result.page === 1 && index === 0;
+                    Boolean(productId) &&
+                    !storeFilter &&
+                    sort === "price_asc" &&
+                    result.page === 1 &&
+                    index === 0 &&
+                    available &&
+                    listing.priceFresh;
                   return (
                     <article
                       className={
@@ -371,13 +380,16 @@ function PriceTable({
                         <div className="offer-badges">
                           {best && (
                             <span className="offer-badge best">
-                              {productId
-                                ? ar
-                                  ? "أفضل سعر للمنتج المطابق"
-                                  : "Best price for this exact product"
-                                : ar
-                                  ? "أقل سعر في النتائج"
-                                  : "Lowest listed price"}
+                              {ar
+                                ? "أقل سعر محدّث للمنتج المطابق"
+                                : "Lowest recently checked price for this exact product"}
+                            </span>
+                          )}
+                          {!listing.priceFresh && (
+                            <span className="offer-badge">
+                              {ar
+                                ? "السعر يحتاج إلى إعادة التحقق"
+                                : "Price needs rechecking"}
                             </span>
                           )}
                           <span
@@ -463,9 +475,13 @@ function PriceTable({
                         {listing.lastSeenAt && (
                           <time dateTime={listing.lastSeenAt}>
                             {ar ? "آخر رصد: " : "Last seen: "}
-                            {new Date(listing.lastSeenAt).toLocaleDateString(
+                            {new Date(listing.lastSeenAt).toLocaleString(
                               ar ? "ar-SA" : "en-GB",
-                              { timeZone: "Asia/Riyadh" },
+                              {
+                                timeZone: "Asia/Riyadh",
+                                dateStyle: "medium",
+                                timeStyle: "short",
+                              },
                             )}
                           </time>
                         )}
