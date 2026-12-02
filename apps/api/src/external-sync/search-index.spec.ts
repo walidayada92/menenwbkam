@@ -5,6 +5,10 @@ import {
   normalizeSearch,
 } from './search-index';
 describe('Indexed bilingual search normalization', () => {
+  it('searches for the colloquial Arabic spelling of watch', () => {
+    expect(autocompleteTokens('ساعه')).toBe(autocompleteTokens('ساعة'));
+    expect(autocompleteTokens('ساعه ابل')).toBe(autocompleteTokens('ساعة ابل'));
+  });
   it('keeps base, e, and Pro Max searches distinct and leaves accessories alone', () => {
     expect(exactPhoneModel('iPhone 17 256GB')).toBe('17');
     expect(exactPhoneModel('iphone17e')).toBe('17e');

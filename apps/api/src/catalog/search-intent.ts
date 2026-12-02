@@ -2,6 +2,7 @@
 export function canonicalSearchTerms(input: string) {
   return input
     .normalize('NFKC')
+    .replace(/(^|[^\p{L}\p{N}])ساعه(?=$|[^\p{L}\p{N}])/gu, '$1ساعة')
     .replace(
       /(^|[^\p{L}\p{N}])(?:تيليفيزيون|تيليفيزون|تليفزيون|تلفزيون|تلفاز|televisions?|tvs?)(?=$|[^\p{L}\p{N}])/giu,
       '$1tv',
