@@ -5,6 +5,16 @@ import {
   normalizeSearch,
 } from './search-index';
 describe('Indexed bilingual search normalization', () => {
+  it('recognizes common power bank search spellings', () => {
+    for (const query of [
+      'powerbank',
+      'power-bank',
+      'باور بانك',
+      'بور بانك',
+      'بنك طاقة',
+    ])
+      expect(autocompleteTokens(query)).toBe('power & bank:*');
+  });
   it('searches for the colloquial Arabic spelling of watch', () => {
     expect(autocompleteTokens('ساعه')).toBe(autocompleteTokens('ساعة'));
     expect(autocompleteTokens('ساعه ابل')).toBe(autocompleteTokens('ساعة ابل'));

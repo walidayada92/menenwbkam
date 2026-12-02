@@ -47,26 +47,56 @@ export function normalizeSearch(value: string) {
     .replace(/\s+/g, ' ');
 }
 export function autocompleteTokens(query: string) {
-  const tokens = normalizeSearch(searchIntent(query).query)
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 12);
+  return prefixTokens(normalizeSearch(searchIntent(query).query));
+}
+
+function prefixTokens(text: string) {
+  const tokens = text.split(' ').filter(Boolean).slice(0, 12);
   return tokens
     .map((token, i) => token + (i === tokens.length - 1 ? ':*' : ''))
     .join(' & ');
 }
 
+function powerBankAlternatives(text: string) {
+  if (!/\bpower bank\b/.test(text)) return [text];
+  return [
+    'power bank',
+    'powerbank',
+    'باور بانك',
+    'باور بنك',
+    'بور بانك',
+    'بور بنك',
+    'بنك طاقة',
+    'بنك الطاقة',
+  ].map((term) => text.replace(/\bpower bank\b/g, term));
+}
+
+function searchTokens(text: string) {
+  return Prisma.join(
+    powerBankAlternatives(text).map(
+      (value) => Prisma.sql`plainto_tsquery('simple', ${value})`,
+    ),
+    ' || ',
+  );
+}
+
 export async function externalSuggestions(query: string) {
   if (query.trim().length < 2) return [];
-  const tokens = autocompleteTokens(query);
-  if (!tokens) return [];
+  const text = normalizeSearch(searchIntent(query).query);
+  if (!text) return [];
+  const tokens = Prisma.join(
+    powerBankAlternatives(text).map(
+      (value) => Prisma.sql`to_tsquery('simple', ${prefixTokens(value)})`,
+    ),
+    ' || ',
+  );
   const exclusion = listingAccessoryExclusion(query);
   const rows = await prisma.$queryRaw<
     { id: string; title: string }[]
   >(Prisma.sql`
     SELECT DISTINCT ON (l.title) l.id, l.title
     FROM "ExternalSearchDocument" d JOIN "ExternalListing" l ON l.id=d."listingId"
-    WHERE d.tokens @@ to_tsquery('simple', ${tokens}) AND l.status='ACTIVE'
+    WHERE d.tokens @@ (${tokens}) AND l.status='ACTIVE'
       AND l.price IS NOT NULL AND l.currency='SAR' AND l.title IS NOT NULL
       ${exclusion ? Prisma.sql`AND concat_ws(' ', l.title, l."titleEn", l."titleAr") !~* ${exclusion}` : Prisma.empty}
     ORDER BY l.title, l.id LIMIT 8`);
@@ -106,6 +136,7 @@ export async function indexListing(listingId: string) {
 export async function indexedMatches(query: string) {
   const text = normalizeSearch(searchIntent(query).query);
   if (!text) return [];
+  const tokens = searchTokens(text);
   const accessoryPattern = listingAccessoryExclusion(query);
   const exclusion = accessoryPattern
     ? Prisma.sql`AND text !~* ${accessoryPattern}`
@@ -113,7 +144,7 @@ export async function indexedMatches(query: string) {
   return prisma.$queryRaw<
     { listingId: string }[]
   >(Prisma.sql`SELECT "listingId" FROM "ExternalSearchDocument"
-    WHERE tokens @@ plainto_tsquery('simple', ${text}) ${exclusion}`);
+    WHERE tokens @@ (${tokens}) ${exclusion}`);
 }
 
 export async function indexedPage(
@@ -134,7 +165,7 @@ export async function indexedPage(
     async (tx) => {
       const criterion = productId
         ? Prisma.sql`l."comparisonProductId"=${productId}`
-        : Prisma.sql`d.tokens @@ plainto_tsquery('simple', ${text})`;
+        : Prisma.sql`d.tokens @@ (${searchTokens(text)})`;
       // Retailer SKUs survive locale changes and rediscovery. Marketplace URLs
       // retain their seller parameters so different sellers remain separate.
       const offerKey = Prisma.sql`CASE WHEN s.store IN ('ALMANEA', 'EXTRA')

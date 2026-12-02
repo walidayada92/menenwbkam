@@ -4,6 +4,10 @@ export function canonicalSearchTerms(input: string) {
     .normalize('NFKC')
     .replace(/(^|[^\p{L}\p{N}])ساعه(?=$|[^\p{L}\p{N}])/gu, '$1ساعة')
     .replace(
+      /(^|[^\p{L}\p{N}])(?:power[\s-]*banks?|باور\s*(?:بانك|بنك)|بور\s*(?:بانك|بنك)|بنك\s+(?:الطاقة|طاقة))(?=$|[^\p{L}\p{N}])/giu,
+      '$1power bank',
+    )
+    .replace(
       /(^|[^\p{L}\p{N}])(?:تيليفيزيون|تيليفيزون|تليفزيون|تلفزيون|تلفاز|televisions?|tvs?)(?=$|[^\p{L}\p{N}])/giu,
       '$1tv',
     );
