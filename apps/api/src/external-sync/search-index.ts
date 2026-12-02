@@ -135,13 +135,24 @@ export async function indexedPage(
       const criterion = productId
         ? Prisma.sql`l."comparisonProductId"=${productId}`
         : Prisma.sql`d.tokens @@ plainto_tsquery('simple', ${text})`;
-      const from = Prisma.sql`FROM "ExternalSearchDocument" d JOIN "ExternalListing" l ON l.id=d."listingId"
+      // Retailer SKUs survive locale changes and rediscovery. Marketplace URLs
+      // retain their seller parameters so different sellers remain separate.
+      const offerKey = Prisma.sql`CASE WHEN s.store IN ('ALMANEA', 'EXTRA')
+        AND NULLIF(l."externalId", '') IS NOT NULL THEN 'sku:' || l."externalId"
+        ELSE 'url:' || l.url END`;
+      const offers = Prisma.sql`WITH offers AS (
+      SELECT DISTINCT ON (s.store, ${offerKey}) l.id, l.price, l.availability, l."lastSeenAt"
+      FROM "ExternalSearchDocument" d
+      JOIN "ExternalListing" l ON l.id=d."listingId"
+      JOIN "ExternalSource" s ON s.id=l."sourceId"
       WHERE ${criterion} AND l.status='ACTIVE' AND l.currency='SAR' AND l.price IS NOT NULL
       ${phoneModel ? Prisma.sql`AND substring(d.text FROM ${phoneModelPattern}) = ${phoneModel}` : Prisma.empty}
-      ${store ? Prisma.sql`AND EXISTS (SELECT 1 FROM "ExternalSource" s WHERE s.id=l."sourceId" AND s.store=${store})` : Prisma.empty}
-      ${!productId && accessoryPattern ? Prisma.sql`AND concat_ws(' ', l.title, l."titleEn", l."titleAr") !~* ${accessoryPattern}` : Prisma.empty}`;
+      ${store ? Prisma.sql`AND s.store=${store}` : Prisma.empty}
+      ${!productId && accessoryPattern ? Prisma.sql`AND concat_ws(' ', l.title, l."titleEn", l."titleAr") !~* ${accessoryPattern}` : Prisma.empty}
+      ORDER BY s.store, ${offerKey}, l."lastSeenAt" DESC NULLS LAST, l."lastCheckedAt" DESC, l.id ASC
+      )`;
       const count = await tx.$queryRaw<{ count: bigint }[]>(
-        Prisma.sql`SELECT COUNT(*) AS count ${from}`,
+        Prisma.sql`${offers} SELECT COUNT(*) AS count FROM offers`,
       );
       const total = Number(count[0].count),
         totalPages = Math.max(1, Math.ceil(total / pageSize)),
@@ -153,7 +164,7 @@ export async function indexedPage(
             ? Prisma.sql`CASE WHEN l.availability IN ('InStock', 'LimitedAvailability') THEN 0 WHEN l.availability IN ('OutOfStock', 'SoldOut', 'Discontinued') THEN 2 ELSE 1 END, l.price ASC, l.id ASC`
             : Prisma.sql`CASE WHEN l."lastSeenAt" >= ${freshSince} AND l.availability IN ('InStock', 'LimitedAvailability') THEN 0 ELSE 1 END, l.price ASC, l.id ASC`;
       const ids = await tx.$queryRaw<{ id: string }[]>(
-        Prisma.sql`SELECT l.id ${from} ORDER BY ${ordering} LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`,
+        Prisma.sql`${offers} SELECT l.id FROM offers l ORDER BY ${ordering} LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}`,
       );
       return {
         ids: ids.map((row) => row.id),
