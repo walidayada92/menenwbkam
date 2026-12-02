@@ -44,7 +44,7 @@ Set server environment variables in both Preview and Production:
 | --- | --- |
 | `API_URL` | HTTPS origin of the API project; no trailing slash |
 | `API_PROXY_SECRET` | A random secret of at least 32 characters; identical on API |
-| `NEXT_PUBLIC_SITE_URL` | `https://menenwbkam.com` |
+| `NEXT_PUBLIC_SITE_URL` | `https://www.menenwbkam.com` |
 
 `API_PROXY_SECRET` must remain server-only. Do not add `NEXT_PUBLIC_` to it. Never
 configure a production API URL or database credentials in browser JavaScript.

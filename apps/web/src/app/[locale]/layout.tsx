@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 import Link from "next/link";
+import Image from "next/image";
 import { ComparisonNav } from "@/components/comparison-nav";
 import { SiteVisitorCount } from "@/components/site-visitor-count";
 import type { Metadata } from "next";
@@ -11,6 +12,10 @@ export const metadata: Metadata = {
   metadataBase: siteUrl(),
   applicationName: "Menenwbkam",
   title: { default: "Menenwbkam", template: "%s | Menenwbkam" },
+  icons: {
+    icon: "/menenwbkam-logo.svg",
+    apple: "/apple-touch-icon.png",
+  },
 };
 export default async function RootLayout({
   children,
@@ -31,10 +36,10 @@ export default async function RootLayout({
           <a className="skip-link" href="#main-content">
             {ar ? "انتقل للمحتوى" : "Skip to content"}
           </a>
-          <header className="site-header">
+          <header className="site-header comparison-header">
             <Link className="logo" href={`/${locale}`}>
+              <Image src="/menenwbkam-logo.svg" width={40} height={40} alt="" />
               {ar ? "منين وبكام" : "Menenwbkam"}
-              <span>●</span>
             </Link>
             <ComparisonNav locale={locale} />
           </header>

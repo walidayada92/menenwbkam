@@ -8,6 +8,15 @@ export type IconName =
   | "home"
   | "insights"
   | "notifications"
+  | "compare"
+  | "external"
+  | "headphones"
+  | "info"
+  | "laptop"
+  | "phone"
+  | "search"
+  | "tag"
+  | "tv"
   | "orders"
   | "products"
   | "reports"
@@ -19,6 +28,42 @@ export type IconName =
   | "trash";
 
 const paths: Record<IconName, React.ReactNode> = {
+  compare: <path d="M5 7h14m-4-4 4 4-4 4M19 17H5m4-4-4 4 4 4" />,
+  external: <path d="M13 5h6v6m0-6-8 8m-2-7H5v13h13v-4" />,
+  headphones: (
+    <path d="M4 14v-3a8 8 0 0 1 16 0v3M4 13h4v6H6a2 2 0 0 1-2-2zm16 0h-4v6h2a2 2 0 0 0 2-2z" />
+  ),
+  info: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5m0-8h.01" />
+    </>
+  ),
+  laptop: (
+    <>
+      <rect x="5" y="5" width="14" height="11" rx="2" />
+      <path d="m5 16-2 4h18l-2-4" />
+    </>
+  ),
+  phone: (
+    <>
+      <rect x="7" y="3" width="10" height="18" rx="2" />
+      <path d="M11 17h2" />
+    </>
+  ),
+  search: (
+    <>
+      <circle cx="10.5" cy="10.5" r="5.5" />
+      <path d="m15 15 4 4" />
+    </>
+  ),
+  tag: <path d="M3 12 12 3h8v8l-9 9zm13-5h.01" />,
+  tv: (
+    <>
+      <rect x="3" y="5" width="18" height="12" rx="2" />
+      <path d="M9 21h6m-3-4v4" />
+    </>
+  ),
   account: (
     <>
       <circle cx="12" cy="8" r="3.5" />

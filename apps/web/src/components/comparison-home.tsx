@@ -3,6 +3,14 @@ import type { Metadata } from "next";
 import { SearchForm } from "@/components/search-form";
 import { ExternalPriceResults } from "@/components/external-price-results";
 import { siteUrl } from "@/lib/site";
+import { MenuIcon, type IconName } from "./menu-icon";
+
+const categories = [
+  { q: "iphone 17", ar: "آيفون 17", en: "iPhone 17", icon: "phone" },
+  { q: "tv", ar: "تلفزيونات", en: "Televisions", icon: "tv" },
+  { q: "laptop", ar: "لابتوب", en: "Laptops", icon: "laptop" },
+  { q: "headphones", ar: "سماعات", en: "Headphones", icon: "headphones" },
+] satisfies { q: string; ar: string; en: string; icon: IconName }[];
 
 type Props = {
   params: Promise<{ locale: string }>;
@@ -51,48 +59,38 @@ export default async function ComparisonHome({ params, searchParams }: Props) {
           __html: JSON.stringify(structured).replace(/</g, "\\u003c"),
         }}
       />
-      <section className="market-hero">
+      <section className="comparison-hero">
         <div className="market-hero-inner">
           <div className="hero-copy">
-            <div className="eyebrow">
-              <span className="dot" />
-              {ar ? "قارن قبل ما تشتري" : "Compare before you buy"}
-            </div>
             <h1>
-              {ar
-                ? "منين تشتري؟ وبكام؟"
-                : "Find it. Compare it. Choose confidently."}
+              {ar ? "منين تشتري؟ وبكام؟" : "Compare prices across Saudi stores"}
             </h1>
             <p>
               {ar
-                ? "أسعار المتاجر في مكان واحد. ابحث عن المنتج، قارن العروض، وأكمل الشراء مباشرة في المتجر."
-                : "Store prices in one place. Find your product, compare offers, and complete your purchase directly at the store."}
+                ? "ابحث عن المنتج، وقارن العروض بالريال السعودي، وأكمل الشراء مباشرة في المتجر."
+                : "Find a product, compare offers in Saudi riyals, and buy directly from the store."}
             </p>
           </div>
-          <div className="hero-price-card" aria-hidden="true">
-            <span>{ar ? "قارن الأسعار" : "Compare store prices"}</span>
-            <strong>SAR</strong>
-            <div className="signal-bars">
-              <i />
-              <i />
-              <i />
-              <i />
-              <i />
+          {!query && (
+            <div className="comparison-scene" aria-hidden="true">
+              <div className="comparison-scene-stack">
+                <div className="comparison-scene-card scene-back">
+                  <MenuIcon name="tag" />
+                </div>
+                <div className="comparison-scene-card scene-middle">
+                  <MenuIcon name="tag" />
+                </div>
+                <div className="comparison-scene-card scene-front">
+                  <MenuIcon name="compare" />
+                </div>
+              </div>
             </div>
-            <small>
-              {ar
-                ? "اختيار أوضح بدون تسجيل"
-                : "A clearer choice. No signup needed."}
-            </small>
-          </div>
+          )}
           <SearchForm locale={locale} query={{ q: query }} />
           <div className="hero-promises">
-            <span>{ar ? "بدون تسجيل حساب" : "No account required"}</span>
             <span>
-              {ar ? "مقارنة بالريال السعودي" : "Prices in Saudi riyals"}
-            </span>
-            <span>
-              {ar ? "الشراء من المتجر مباشرة" : "Buy directly from the store"}
+              <MenuIcon name="account" />
+              {ar ? "بدون تسجيل حساب" : "No account required"}
             </span>
           </div>
         </div>
@@ -112,17 +110,15 @@ export default async function ComparisonHome({ params, searchParams }: Props) {
             <h2>{ar ? "ابدأ المقارنة" : "Start comparing"}</h2>
           </div>
           <div className="category-chips">
-            {[
-              { q: "iphone 17", ar: "آيفون 17", en: "iPhone 17" },
-              { q: "tv", ar: "تلفزيونات", en: "Televisions" },
-              { q: "laptop", ar: "لابتوب", en: "Laptops" },
-              { q: "headphones", ar: "سماعات", en: "Headphones" },
-            ].map((item) => (
+            {categories.map((item) => (
               <Link
                 key={item.q}
                 href={"/" + locale + "?q=" + encodeURIComponent(item.q)}
               >
-                {ar ? item.ar : item.en} ↗
+                <span className="category-icon">
+                  <MenuIcon name={item.icon} />
+                </span>
+                {ar ? item.ar : item.en}
               </Link>
             ))}
           </div>
@@ -140,21 +136,29 @@ export default async function ComparisonHome({ params, searchParams }: Props) {
               </p>
             </div>
             <div className="story-steps">
-              {[
-                { n: "01", ar: "ابحث عن المنتج", en: "Find your product" },
-                {
-                  n: "02",
-                  ar: "قارن النسخة والسعر",
-                  en: "Compare model and price",
-                },
-                {
-                  n: "03",
-                  ar: "انتقل للمتجر للشراء",
-                  en: "Visit the store to buy",
-                },
-              ].map((step) => (
-                <article key={step.n}>
-                  <b>{step.n}</b>
+              {(
+                [
+                  {
+                    icon: "search",
+                    ar: "ابحث عن المنتج",
+                    en: "Find your product",
+                  },
+                  {
+                    icon: "compare",
+                    ar: "قارن النسخة والسعر",
+                    en: "Compare model and price",
+                  },
+                  {
+                    icon: "seller",
+                    ar: "انتقل للمتجر للشراء",
+                    en: "Visit the store to buy",
+                  },
+                ] as const
+              ).map((step) => (
+                <article key={step.icon}>
+                  <span className="category-icon">
+                    <MenuIcon name={step.icon} />
+                  </span>
                   <h3>{ar ? step.ar : step.en}</h3>
                 </article>
               ))}

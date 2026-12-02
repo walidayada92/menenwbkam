@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { MenuIcon } from "./menu-icon";
 
 type Result = {
   page: number;
@@ -456,7 +457,8 @@ function PriceTable({
                             listing.title
                           }
                         >
-                          {ar ? "عرض الصفقة" : "View offer"} ↗
+                          {ar ? "عرض الصفقة" : "View offer"}
+                          <MenuIcon name="external" />
                         </a>
                         {listing.lastSeenAt && (
                           <time dateTime={listing.lastSeenAt}>
@@ -528,7 +530,7 @@ function PriceTable({
                   target="_blank"
                   rel="noopener noreferrer"
                 >
-                  {store.name} ↗
+                  {store.name} <MenuIcon name="external" />
                 </a>
               ))}
             </div>

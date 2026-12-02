@@ -1,4 +1,5 @@
 "use client";
+import { MenuIcon } from "./menu-icon";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api } from "@/lib/api";
@@ -160,7 +161,10 @@ export function SearchForm({
             </div>
           )}
         </div>
-        <button>{t.go} ↗</button>
+        <button>
+          <MenuIcon name="search" />
+          {t.go}
+        </button>
       </div>
     </form>
   );
