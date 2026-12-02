@@ -153,19 +153,22 @@ export async function indexedPage(
   productId?: string,
   sort = 'price_asc',
   store?: string,
+  browse = false,
 ) {
   const text = normalizeSearch(searchIntent(query).query),
     pageSize = 20;
   const accessoryPattern = listingAccessoryExclusion(query);
   const phoneModel = productId ? null : exactPhoneModel(query);
   const freshSince = new Date(Date.now() - OFFER_MAX_AGE_MS);
-  if (!text && !productId)
+  if (!text && !productId && !browse)
     return { ids: [] as string[], total: 0, page: 1, totalPages: 1, pageSize };
   return prisma.$transaction(
     async (tx) => {
       const criterion = productId
         ? Prisma.sql`l."comparisonProductId"=${productId}`
-        : Prisma.sql`d.tokens @@ (${searchTokens(text)})`;
+        : browse
+          ? Prisma.sql`TRUE`
+          : Prisma.sql`d.tokens @@ (${searchTokens(text)})`;
       // Retailer SKUs survive locale changes and rediscovery. Marketplace URLs
       // retain their seller parameters so different sellers remain separate.
       const offerKey = Prisma.sql`CASE WHEN s.store IN ('ALMANEA', 'EXTRA')

@@ -1,4 +1,11 @@
-import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Get,
+  Post,
+  Query,
+} from '@nestjs/common';
 import {
   IsString,
   MaxLength,
@@ -8,6 +15,7 @@ import {
   Min,
   Max,
   IsIn,
+  ValidateIf,
 } from 'class-validator';
 import { Transform, Type } from 'class-transformer';
 import { prisma } from '@menenwbkam/database';
@@ -21,10 +29,15 @@ import {
 
 export class ExternalPricesQuery {
   @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+  @ValidateIf(
+    (query: ExternalPricesQuery, value) =>
+      value !== undefined || query.browse !== '1',
+  )
   @IsString()
   @MinLength(2)
   @MaxLength(100)
   q: string;
+  @IsOptional() @IsIn(['1']) browse?: string;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100000) page?: number;
   @IsOptional() @IsIn(['en', 'ar']) locale?: string;
   @IsOptional() @IsString() @MaxLength(100) productId?: string;
@@ -75,6 +88,7 @@ export function titleConditions(query: string) {
 @Controller('catalog/external-prices')
 export class ExternalPricesController {
   @Post('discover') async discover(@Body() query: ExternalPricesQuery) {
+    if (!query.q) throw new BadRequestException('A search query is required');
     if (
       process.env.NODE_ENV === 'production' &&
       process.env.PUBLIC_DISCOVERY_ENABLED !== 'true'
@@ -132,12 +146,14 @@ export class ExternalPricesController {
 
   @Get() async search(@Query() query: ExternalPricesQuery) {
     const freshSince = Date.now() - OFFER_MAX_AGE_MS;
+    const browse = query.browse === '1' && !query.q && !query.productId;
     const { ids, total, pageSize, totalPages, page } = await indexedPage(
-      query.q,
+      query.q || '',
       query.page || 1,
       query.productId,
       query.sort,
       query.store,
+      browse,
     );
     const listings = await prisma.externalListing.findMany({
       where: { id: { in: ids }, status: 'ACTIVE' },
@@ -164,7 +180,7 @@ export class ExternalPricesController {
       skip: 0,
     });
     return {
-      query: query.q,
+      query: query.q || '',
       page,
       pageSize,
       total,
@@ -192,27 +208,37 @@ export class ExternalPricesController {
         {
           store: 'AMAZON',
           name: 'Amazon',
-          searchUrl: searchDiscoveryUrl(query.q, 'AMAZON'),
+          searchUrl: browse
+            ? 'https://www.amazon.sa/'
+            : searchDiscoveryUrl(query.q, 'AMAZON'),
         },
         {
           store: 'NOON',
           name: 'Noon',
-          searchUrl: searchDiscoveryUrl(query.q, 'NOON'),
+          searchUrl: browse
+            ? 'https://www.noon.com/saudi-en/'
+            : searchDiscoveryUrl(query.q, 'NOON'),
         },
         {
           store: 'ALMANEA',
           name: 'Almanea',
-          searchUrl: searchDiscoveryUrl(query.q, 'ALMANEA'),
+          searchUrl: browse
+            ? 'https://www.almanea.sa/en'
+            : searchDiscoveryUrl(query.q, 'ALMANEA'),
         },
         {
           store: 'EXTRA',
           name: 'eXtra',
-          searchUrl: searchDiscoveryUrl(query.q, 'EXTRA'),
+          searchUrl: browse
+            ? 'https://www.extra.com/en-sa/'
+            : searchDiscoveryUrl(query.q, 'EXTRA'),
         },
         {
           store: 'TRENDYOL',
           name: 'Trendyol',
-          searchUrl: searchDiscoveryUrl(query.q, 'TRENDYOL'),
+          searchUrl: browse
+            ? 'https://www.trendyol.sa/en'
+            : searchDiscoveryUrl(query.q, 'TRENDYOL'),
         },
       ],
     };

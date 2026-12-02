@@ -10,6 +10,15 @@ const categories = [
   { q: "tv", ar: "تلفزيونات", en: "Televisions", icon: "tv" },
   { q: "laptop", ar: "لابتوب", en: "Laptops", icon: "laptop" },
   { q: "headphones", ar: "سماعات", en: "Headphones", icon: "headphones" },
+  { q: "watch", ar: "ساعات", en: "Watches", icon: "tag" },
+  { q: "power bank", ar: "باور بانك", en: "Power banks", icon: "billing" },
+  {
+    q: "samsung galaxy",
+    ar: "سامسونج جالاكسي",
+    en: "Samsung Galaxy",
+    icon: "phone",
+  },
+  { q: "microwave", ar: "ميكروويف", en: "Microwaves", icon: "products" },
 ] satisfies { q: string; ar: string; en: string; icon: IconName }[];
 
 type Props = {
@@ -21,7 +30,7 @@ export async function generateMetadata({
   searchParams,
 }: Props): Promise<Metadata> {
   const { locale } = await params;
-  const q = (await searchParams).q;
+  const { q, browse } = await searchParams;
   return {
     title:
       locale === "ar"
@@ -35,7 +44,10 @@ export async function generateMetadata({
       canonical: "/" + locale,
       languages: { ar: "/ar", en: "/en" },
     },
-    robots: q ? { index: false, follow: true } : { index: true, follow: true },
+    robots:
+      q || browse
+        ? { index: false, follow: true }
+        : { index: true, follow: true },
   };
 }
 
@@ -43,6 +55,7 @@ export default async function ComparisonHome({ params, searchParams }: Props) {
   const { locale } = await params;
   const raw = await searchParams;
   const query = typeof raw.q === "string" ? raw.q.trim().slice(0, 100) : "";
+  const browse = raw.browse === "1" && !query;
   const ar = locale === "ar";
   const structured = {
     "@context": "https://schema.org",
@@ -71,7 +84,7 @@ export default async function ComparisonHome({ params, searchParams }: Props) {
                 : "Find a product, compare offers in Saudi riyals, and buy directly from the store."}
             </p>
           </div>
-          {!query && (
+          {!query && !browse && (
             <div className="comparison-scene" aria-hidden="true">
               <div className="comparison-scene-stack">
                 <div className="comparison-scene-card scene-back">
@@ -95,8 +108,8 @@ export default async function ComparisonHome({ params, searchParams }: Props) {
           </div>
         </div>
       </section>
-      {query.length >= 2 ? (
-        <ExternalPriceResults locale={locale} query={query} />
+      {browse || query.length >= 2 ? (
+        <ExternalPriceResults locale={locale} query={query} browse={browse} />
       ) : (
         <section className="content comparison-intro">
           {query && (
@@ -108,6 +121,9 @@ export default async function ComparisonHome({ params, searchParams }: Props) {
           )}
           <div className="section-heading">
             <h2>{ar ? "ابدأ المقارنة" : "Start comparing"}</h2>
+            <Link className="button" href={`/${locale}?browse=1`}>
+              {ar ? "تصفّح كل العروض المحدّثة" : "Browse all verified offers"}
+            </Link>
           </div>
           <div className="category-chips">
             {categories.map((item) => (

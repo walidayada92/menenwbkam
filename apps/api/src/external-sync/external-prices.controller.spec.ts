@@ -200,6 +200,23 @@ describe('Public external price comparison', () => {
       undefined,
       undefined,
       undefined,
+      false,
+    );
+  });
+  it('only permits a missing query for explicit catalog browsing', async () => {
+    const browse = plainToInstance(ExternalPricesQuery, { browse: '1' });
+    expect(await validate(browse)).toEqual([]);
+    expect(
+      await validate(plainToInstance(ExternalPricesQuery, {})),
+    ).not.toEqual([]);
+    await new ExternalPricesController().search(browse);
+    expect(search).toHaveBeenLastCalledWith(
+      '',
+      1,
+      undefined,
+      undefined,
+      undefined,
+      true,
     );
   });
   it('validates page and locale parameters', async () => {

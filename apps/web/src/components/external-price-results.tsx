@@ -32,10 +32,11 @@ export function ExternalPriceResults(props: {
   locale: string;
   query: string;
   productId?: string;
+  browse?: boolean;
 }) {
   return (
     <PriceTable
-      key={`${props.locale}:${props.query}:${props.productId || ""}`}
+      key={`${props.locale}:${props.query}:${props.productId || ""}:${Boolean(props.browse)}`}
       {...props}
     />
   );
@@ -44,10 +45,12 @@ function PriceTable({
   locale,
   query,
   productId,
+  browse = false,
 }: {
   locale: string;
   query: string;
   productId?: string;
+  browse?: boolean;
 }) {
   const ar = locale === "ar";
   const [page, setPage] = useState(1);
@@ -60,7 +63,7 @@ function PriceTable({
   const [discovery, setDiscovery] = useState<DiscoveryStatus[]>([]);
   const [discoveryAttempt, setDiscoveryAttempt] = useState(0);
   useEffect(() => {
-    if (productId) return;
+    if (productId || browse) return;
     const controller = new AbortController();
     let timer: ReturnType<typeof setInterval> | undefined;
     api<{ stores: DiscoveryStatus[] }>("catalog/external-prices/discover", {
@@ -97,13 +100,13 @@ function PriceTable({
       controller.abort();
       clearInterval(timer);
     };
-  }, [query, productId, discoveryAttempt]);
+  }, [query, productId, browse, discoveryAttempt]);
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
     setFailed(false);
     const params = new URLSearchParams({
-      q: query,
+      ...(browse ? { browse: "1" } : { q: query }),
       locale,
       page: String(page),
       sort,
@@ -123,7 +126,7 @@ function PriceTable({
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [query, locale, productId, page, attempt, sort, storeFilter]);
+  }, [query, locale, productId, browse, page, attempt, sort, storeFilter]);
   const pages = result
     ? [
         ...new Set([
@@ -148,11 +151,22 @@ function PriceTable({
             {ar ? "قارن واختر بثقة" : "A better way to compare"}
           </span>
           <h2>
-            {ar ? "اعثر على العرض المناسب لك" : "Find your next great offer"}
+            {browse
+              ? ar
+                ? "كل العروض المحدّثة"
+                : "All verified offers"
+              : ar
+                ? "اعثر على العرض المناسب لك"
+                : "Find your next great offer"}
           </h2>
           <p>
-            {ar ? "عروض من متاجر متعددة لـ" : "Offers across stores for"} “
-            {query}”
+            {browse
+              ? ar
+                ? "أسعار تم التحقق منها خلال آخر ٢٤ ساعة."
+                : "Prices checked in the past 24 hours."
+              : ar
+                ? `عروض من متاجر متعددة لـ “${query}”`
+                : `Offers across stores for “${query}”`}
           </p>
         </div>
         <span className="offer-count">
@@ -536,7 +550,13 @@ function PriceTable({
           )}
           <details className="comparison-more-stores">
             <summary>
-              {ar ? "ابحث في المتاجر مباشرة" : "Search stores directly"}
+              {browse
+                ? ar
+                  ? "تصفّح المتاجر مباشرة"
+                  : "Browse stores directly"
+                : ar
+                  ? "ابحث في المتاجر مباشرة"
+                  : "Search stores directly"}
             </summary>
             <div>
               {result.stores.map((store) => (
