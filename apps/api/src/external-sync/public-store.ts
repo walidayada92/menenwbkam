@@ -224,6 +224,7 @@ export class PublicStoreClient {
   private async request(
     value: string,
     locale?: 'en' | 'ar',
+    maxMegabytes = 4,
   ): Promise<{ status: number; body: string; location?: string }> {
     const url = storeUrl(value, this.store);
     const addresses = await lookup(new URL(url).hostname, { all: true });
@@ -301,8 +302,8 @@ export class PublicStoreClient {
         const { done, value } = await reader.read();
         if (done) break;
         size += value.length;
-        if (size > 4 * 1024 * 1024)
-          throw new Error('Store response exceeds 4 MB');
+        if (size > maxMegabytes * 1024 * 1024)
+          throw new Error(`Store response exceeds ${maxMegabytes} MB`);
         chunks.push(value);
       }
     } finally {
@@ -328,10 +329,12 @@ export class PublicStoreClient {
     value: string,
     redirects = 0,
     locale?: 'en' | 'ar',
+    mode: 'default' | 'sitemap' = 'default',
   ): Promise<{ status: number; body: string; resolvedUrl?: string }> {
     if (redirects > 3) throw new Error('Too many store redirects');
     const url = new URL(storeUrl(value, this.store));
     if (
+      mode === 'default' &&
       process.env.EXTERNAL_BROWSER_ENABLED === 'true' &&
       (this.store === 'NOON' ||
         this.store === 'EXTRA' ||
@@ -372,9 +375,13 @@ export class PublicStoreClient {
     }
     if (!robotsAllowed(this.robots.get(url.origin)!, url.pathname + url.search))
       throw new Error('URL disallowed by robots.txt');
-    const response = await this.request(url.toString(), locale);
+    const response = await this.request(
+      url.toString(),
+      locale,
+      mode === 'sitemap' && url.pathname.endsWith('.xml') ? 16 : 4,
+    );
     if (response.location)
-      return this.get(response.location, redirects + 1, locale);
+      return this.get(response.location, redirects + 1, locale, mode);
     return { ...response, resolvedUrl: url.toString() };
   }
   async discover(sitemapUrl: string): Promise<string[]> {

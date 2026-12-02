@@ -7,9 +7,44 @@ import {
 } from './discovery';
 import { PublicStoreClient } from './public-store';
 import { noonSearchPage } from './noon';
+import { catalogSitemaps } from './catalog-sitemap';
 const card = (asin: string) =>
   `<div data-component-type="s-search-result" data-asin="${asin}"><h2>Apple iPhone 16</h2><a href="/iphone/dp/${asin}">View</a></div>`;
 describe('Scheduled discovery', () => {
+  it('discovers distinct product SKUs across public catalog leaves in HTTP mode', async () => {
+    const index = catalogSitemaps.ALMANEA;
+    const leaf = (group: string) =>
+      `https://www.almanea.sa/${group}-c-12-sitemap.xml`;
+    const get = vi
+      .fn()
+      .mockResolvedValueOnce({
+        status: 200,
+        body: `<sitemapindex><sitemap><loc>${leaf('phones')}</loc></sitemap><sitemap><loc>${leaf('tvs')}</loc></sitemap></sitemapindex>`,
+      })
+      .mockResolvedValueOnce({
+        status: 200,
+        body: '<urlset><url><loc>https://www.almanea.sa/ar/product/phone-p-100</loc></url><url><loc>https://www.almanea.sa/product/phone-two-p-101</loc></url></urlset>',
+      })
+      .mockResolvedValueOnce({
+        status: 200,
+        body: '<urlset><url><loc>https://www.almanea.sa/en/product/tv-p-200</loc></url><url><loc>https://www.almanea.sa/en/product/phone-p-100</loc></url></urlset>',
+      });
+    const result = await discoverProducts(
+      'ALMANEA',
+      index,
+      { get } as unknown as PublicStoreClient,
+      new AbortController().signal,
+    );
+    expect(result).toEqual({
+      pages: 3,
+      urls: [
+        'https://www.almanea.sa/en/product/phone-p-100',
+        'https://www.almanea.sa/en/product/tv-p-200',
+        'https://www.almanea.sa/en/product/phone-two-p-101',
+      ],
+    });
+    expect(get).toHaveBeenNthCalledWith(1, index, 0, undefined, 'sitemap');
+  });
   const searchPage = (products: unknown[], numberOfHits = products.length) =>
     `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify({ props: { pageProps: { searchResults: { products, numberOfHits, numberOfPages: 5 } } } })}</script>`;
   it('discovers arbitrary Almanea searches from the embedded result batch', async () => {

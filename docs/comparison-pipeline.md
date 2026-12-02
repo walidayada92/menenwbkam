@@ -71,6 +71,18 @@ The API can alternatively host the lightweight scheduler when
 schedulers is safe: due-time updates and active-job deduplication are transactional.
 Do not run the old import scripts as an additional cron scheduler.
 
+To add recurring catalog discovery for Almanea and eXtra after building the API:
+
+```powershell
+npm.cmd run pipeline:bootstrap --workspace=api -- --catalog-only
+```
+
+These schedules read the Saudi product sitemaps advertised by the retailers.
+Each discovery run checks up to six child sitemaps and admits up to 30 new
+product links. New batches contain at most ten products and refresh on a
+12-hour interval with jitter. Retailer crawl budgets and cooldowns still apply.
+An existing schedule keeps its settings when the command is run again.
+
 ## Scheduling and queue guarantees
 
 - Polling: every 60 seconds. Discovery defaults to daily; tracked sources default

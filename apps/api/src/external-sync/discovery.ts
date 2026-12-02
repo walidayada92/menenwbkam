@@ -5,9 +5,11 @@ import { amazonNextSearchPage, amazonSearchProducts } from './amazon';
 import { noonSearchPage, noonProductSku } from './noon';
 import { enqueue } from './job-queue';
 import { throttleHost, pauseHost } from './host-throttle';
+import { discoverCatalogSitemap, isCatalogSitemap } from './catalog-sitemap';
 
 export function discoveryUrl(value: string, store: Store) {
   const url = new URL(storeUrl(value, store));
+  if (isCatalogSitemap(url.href, store)) return url.href;
   if (
     store === 'TRENDYOL' &&
     !(url.pathname === '/en/sr' && url.searchParams.get('q')?.trim())
@@ -48,6 +50,13 @@ export function discoveryUrl(value: string, store: Store) {
   return url.toString();
 }
 export function productIdentity(url: string, store: Store) {
+  if (store === 'ALMANEA' || store === 'EXTRA') {
+    const path = new URL(url).pathname;
+    const sku = path.match(
+      store === 'ALMANEA' ? /-p-(\d+)\/?$/ : /\/p\/(\d+)\/?$/,
+    );
+    return sku?.[1] || url;
+  }
   if (store === 'AMAZON')
     return new URL(url).pathname.match(/\/dp\/([A-Z0-9]{10})/)?.[1] || url;
   if (store === 'NOON') return noonProductSku(url) || url;
@@ -162,7 +171,10 @@ export async function discoverProducts(
   client: PublicStoreClient,
   signal: AbortSignal,
 ) {
-  const pending = [discoveryUrl(start, store)],
+  const entry = discoveryUrl(start, store);
+  if (isCatalogSitemap(entry, store))
+    return discoverCatalogSitemap(store, entry, client, signal);
+  const pending = [entry],
     visited = new Set<string>(),
     urls = new Map<string, string>();
   while (pending.length) {
@@ -223,6 +235,7 @@ export async function runDiscovery(
   });
   if (!config.enabled && !manual) return { skipped: true };
   const store = config.store as Store;
+  const sitemap = isCatalogSitemap(config.startUrl, store);
   try {
     const result = await discoverProducts(
       store,
@@ -241,23 +254,27 @@ export async function runDiscovery(
             ),
           ),
         );
-        const newUrls = result.urls.filter(
+        const uncovered = result.urls.filter(
           (url) => !covered.has(productIdentity(url, store)),
         );
+        // Let the existing refresh queue absorb each expansion before adding more.
+        const newUrls = sitemap ? uncovered.slice(0, 30) : uncovered;
         const due = new Set(
           result.urls
             .map((url) => covered.get(productIdentity(url, store))?.id)
             .filter((id): id is string => Boolean(id)),
         );
-        for (let i = 0; i < newUrls.length; i += 25) {
+        const batchSize = sitemap ? 10 : 25;
+        for (let i = 0; i < newUrls.length; i += batchSize) {
           const source = await tx.externalSource.create({
             data: {
-              name: `${config.name} — batch ${Math.floor(i / 25) + 1}`,
+              name: `${config.name} — batch ${Math.floor(i / batchSize) + 1}`,
               store,
-              productUrls: newUrls.slice(i, i + 25),
+              productUrls: newUrls.slice(i, i + batchSize),
               sitemapUrls: [],
               enabled: true,
               discoveryId,
+              ...(sitemap ? { intervalMinutes: 720 } : {}),
             },
           });
           due.add(source.id);

@@ -1,6 +1,27 @@
 import 'reflect-metadata';
 import { prisma } from '@menenwbkam/database';
 import { enqueue } from './job-queue';
+import { catalogSitemaps } from './catalog-sitemap';
+
+export async function bootstrapCatalogDiscovery() {
+  const entries = Object.entries(catalogSitemaps);
+  for (const [store, startUrl] of entries)
+    await prisma.externalDiscovery.upsert({
+      where: { store_startUrl: { store, startUrl } },
+      create: {
+        name:
+          store === 'ALMANEA'
+            ? 'Almanea catalog sitemap'
+            : 'eXtra catalog sitemap',
+        store,
+        startUrl,
+        enabled: true,
+        intervalMinutes: 1440,
+      },
+      update: {},
+    });
+  return { catalogSchedules: entries.length };
+}
 
 export async function bootstrapPipeline() {
   const configs = [
@@ -47,7 +68,11 @@ export async function bootstrapPipeline() {
   return { discoveries: configs.length, queuedForMatchingAndIndexing: count };
 }
 if (require.main === module)
-  void bootstrapPipeline()
+  void (
+    process.argv.includes('--catalog-only')
+      ? bootstrapCatalogDiscovery()
+      : bootstrapPipeline()
+  )
     .then(console.log)
     .catch((error: unknown) => {
       console.error(
