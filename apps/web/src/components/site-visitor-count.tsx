@@ -2,13 +2,18 @@
 
 import { useEffect, useState } from "react";
 
+const HEARTBEAT_MS = 30_000;
+
 export function SiteVisitorCount({ locale }: { locale: string }) {
-  const [total, setTotal] = useState<number | null>(null);
+  const [online, setOnline] = useState<number | null>(null);
 
   useEffect(() => {
-    let active = true;
+    const controller = new AbortController();
+    let pending = false;
 
     async function recordVisit() {
+      if (pending || document.visibilityState !== "visible") return;
+      pending = true;
       try {
         const storageKey = "mw_site_visitor";
         let visitorId = localStorage.getItem(storageKey);
@@ -21,33 +26,44 @@ export function SiteVisitorCount({ locale }: { locale: string }) {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ visitorId }),
+          signal: controller.signal,
         });
-        if (!response.ok) return;
-
-        const { total } = await response.json();
-        if (active && Number.isSafeInteger(total) && total >= 0) {
-          setTotal(total);
+        if (!response.ok) {
+          setOnline(null);
+          return;
         }
+
+        const { online } = await response.json();
+        if (!controller.signal.aborted)
+          setOnline(
+            Number.isSafeInteger(online) && online >= 0 ? online : null,
+          );
       } catch {
-        // The footer remains usable when storage or the count is unavailable.
+        if (!controller.signal.aborted) setOnline(null);
+      } finally {
+        pending = false;
       }
     }
 
     void recordVisit();
+    const heartbeat = window.setInterval(recordVisit, HEARTBEAT_MS);
+    document.addEventListener("visibilitychange", recordVisit);
     return () => {
-      active = false;
+      controller.abort();
+      window.clearInterval(heartbeat);
+      document.removeEventListener("visibilitychange", recordVisit);
     };
   }, []);
 
-  if (total === null) return null;
+  if (online === null) return null;
   const formatted = new Intl.NumberFormat(
     locale === "ar" ? "ar-SA" : "en",
-  ).format(total);
+  ).format(online);
   return (
     <p>
       {locale === "ar"
-        ? `إجمالي زوار الموقع: ${formatted}`
-        : `Total site visitors: ${formatted}`}
+        ? `المتصلون الآن: ${formatted}`
+        : `Online now: ${formatted}`}
     </p>
   );
 }

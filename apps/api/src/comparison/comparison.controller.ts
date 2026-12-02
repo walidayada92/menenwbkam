@@ -20,6 +20,8 @@ class SiteVisitBody {
   @IsUUID('4') visitorId!: string;
 }
 
+const ONLINE_WINDOW_MS = 120_000;
+
 @Controller()
 export class ComparisonController {
   @Post('site-visitors')
@@ -27,11 +29,19 @@ export class ComparisonController {
     const visitorHash = createHash('sha256')
       .update(visitorId.toLowerCase())
       .digest('hex');
-    await prisma.siteVisitor.createMany({
-      data: [{ visitorHash }],
-      skipDuplicates: true,
+    const lastSeenAt = new Date();
+    await prisma.siteVisitor.upsert({
+      where: { visitorHash },
+      create: { visitorHash, lastSeenAt },
+      update: { lastSeenAt },
     });
-    return { total: await prisma.siteVisitor.count() };
+    const [total, online] = await Promise.all([
+      prisma.siteVisitor.count(),
+      prisma.siteVisitor.count({
+        where: { lastSeenAt: { gte: new Date(Date.now() - ONLINE_WINDOW_MS) } },
+      }),
+    ]);
+    return { total, online };
   }
 
   @Get('health/live') live() {

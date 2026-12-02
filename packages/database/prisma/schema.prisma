@@ -4,6 +4,9 @@ generator client {
 
 model SiteVisitor {
   visitorHash String @id
+  lastSeenAt DateTime? @db.Timestamptz(3)
+
+  @@index([lastSeenAt])
 }
 
 model ExternalSource {
