@@ -2,6 +2,10 @@ generator client {
   provider = "prisma-client-js"
 }
 
+model SiteVisitor {
+  visitorHash String @id
+}
+
 model ExternalSource {
   id              String            @id @default(cuid())
   name            String

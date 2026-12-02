@@ -3,6 +3,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 import Link from "next/link";
 import { ComparisonNav } from "@/components/comparison-nav";
+import { SiteVisitorCount } from "@/components/site-visitor-count";
 import type { Metadata } from "next";
 import { siteUrl } from "@/lib/site";
 import "../globals.css";
@@ -55,6 +56,7 @@ export default async function RootLayout({
                   : "How we compare & terms"}
               </Link>
             </div>
+            <SiteVisitorCount locale={locale} />
           </footer>
         </NextIntlClientProvider>
       </body>

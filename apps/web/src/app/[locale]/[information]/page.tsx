@@ -24,12 +24,14 @@ const pages = {
       "Search text is sent to our search API to retrieve prices and suggestions. When collection is enabled, a search may be retained as a collection schedule and sent to store search pages. Avoid entering personal information into the search box.",
       "Our hosting and infrastructure providers process requests and may retain operational logs such as IP addresses, request URLs and error information. Production access-log retention is controlled by those providers.",
       "We do not add advertising or third-party analytics trackers in this release. Clicking a store link opens an external website whose own privacy policy applies.",
+      "The site visitor counter saves a random identifier in this browser and stores its hash on our server to count repeat visits from this browser only once. Clearing your browser’s site data removes the local identifier.",
     ],
     arText: [
       "هذا الإصدار بدون حسابات أو تسجيل دخول اجتماعي. آخر ثماني عمليات بحث تُحفظ في التخزين المحلي لهذا المتصفح ولا تتزامن مع حساب. لمسحها، افتح مربع البحث فارغًا واضغط «مسح».",
       "نرسل نص البحث إلى واجهة البحث لإظهار الأسعار والاقتراحات. عند تفعيل جمع البيانات قد يُحفظ البحث كجدول متابعة ويُرسل إلى صفحات بحث المتاجر. لا تكتب معلومات شخصية في البحث.",
       "يعالج مزودو الاستضافة والبنية التحتية الطلبات وقد يحتفظون بسجلات تشغيل تشمل عناوين الإنترنت وروابط الطلبات والأخطاء. يتحكم هؤلاء المزودون في مدة الاحتفاظ بسجلات الاستضافة.",
       "لا نضيف أدوات تتبع إعلانية أو تحليلات خارجية في هذا الإصدار. عند فتح رابط متجر تنطبق سياسة الخصوصية الخاصة بذلك المتجر.",
+      "يحفظ عدّاد زوار الموقع معرّفًا عشوائيًا في هذا المتصفح ويخزّن بصمته الرقمية على خادمنا ليحسب الزيارات المتكررة من هذا المتصفح مرة واحدة. يمكنك إزالة المعرّف المحلي بمسح بيانات الموقع من متصفحك.",
     ],
   },
   terms: {

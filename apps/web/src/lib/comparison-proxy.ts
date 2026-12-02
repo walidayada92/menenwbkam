@@ -10,19 +10,20 @@ export async function comparisonProxy(
   const read =
     /^catalog\/(external-prices|autocomplete|search-intent)$/.test(target) ||
     /^catalog\/comparison-products\/[A-Za-z0-9_-]{1,100}$/.test(target);
-  const discover = target === "catalog/external-prices/discover";
-  if (!read && !discover)
+  const write =
+    target === "catalog/external-prices/discover" || target === "site-visitors";
+  if (!read && !write)
     return NextResponse.json({ message: "Not found" }, { status: 404 });
   if (
     (read && request.method !== "GET") ||
-    (discover && request.method !== "POST")
+    (write && request.method !== "POST")
   )
     return NextResponse.json(
       { message: "Method not allowed" },
       { status: 405 },
     );
   if (
-    discover &&
+    write &&
     ((request.headers.get("origin") &&
       request.headers.get("origin") !== request.nextUrl.origin) ||
       request.headers.get("sec-fetch-site") === "cross-site")
@@ -33,11 +34,16 @@ export async function comparisonProxy(
     );
   try {
     let body: string | undefined;
-    if (discover) {
+    if (write) {
       const reader = request.body?.getReader();
       if (!reader)
         return NextResponse.json(
-          { message: "Search query required" },
+          {
+            message:
+              target === "site-visitors"
+                ? "Visitor ID required"
+                : "Search query required",
+          },
           { status: 400 },
         );
       const chunks: Uint8Array[] = [];
