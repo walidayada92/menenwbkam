@@ -29,6 +29,16 @@ marketplace. The Vercel API stores seller images and verification documents
 in PostgreSQL, with verification downloads restricted to administrators.
 Live seller subscription payments require a payment provider.
 
+For an Egyptian catalog preview, use a separate database and set
+`MARKETPLACE_CATALOG_ONLY=true` on its API. In the admin dashboard, create the
+brands and categories, then import an approved supplier catalog using the shared
+catalog form. Sellers can search for the product name or barcode, or upload a
+CSV or XLSX file with `catalogBarcode,price,stock` to add multiple offers.
+Each offer reuses the product's catalog name and images. This setting controls
+catalog onboarding. Currency, checkout, and courier configuration are separate.
+For packaged groceries, use one catalog row per barcode and include
+`packSize` (for example, `330 ml` or `6 x 330 ml`) to distinguish variants.
+
 Use Vercel for the Next.js web application. Use a second Vercel project for the
 NestJS API, or run the API container on a persistent Node/Docker host. Use managed
 PostgreSQL 16+ with TLS, backups and a pooled runtime connection string.

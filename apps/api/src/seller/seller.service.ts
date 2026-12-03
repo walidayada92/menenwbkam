@@ -50,6 +50,7 @@ export class SellerService {
       plan: access.plan,
       features: access.features,
       subscriptionStatus: access.status,
+      catalogOnly: process.env.MARKETPLACE_CATALOG_ONLY === 'true',
     };
   }
   async register(userId: string, data: SellerProfileDto) {
@@ -88,6 +89,30 @@ export class SellerService {
       orderBy: { createdAt: 'desc' },
     });
   }
+  async catalog(userId: string, query: string) {
+    const seller = await this.seller(userId);
+    const terms = query.trim().split(/\s+/).filter(Boolean).slice(0, 8);
+    const products = terms.length
+      ? await prisma.product.findMany({
+          where: {
+            offers: { none: { sellerId: seller.id } },
+            AND: terms.map((term) => ({
+              OR: [
+                { modelName: { contains: term, mode: 'insensitive' } },
+                { barcode: term },
+              ],
+            })),
+          },
+          orderBy: [{ modelName: 'asc' }, { id: 'asc' }],
+          take: 20,
+          select: { id: true, modelName: true, barcode: true, images: true },
+        })
+      : [];
+    return {
+      products,
+      catalogOnly: process.env.MARKETPLACE_CATALOG_ONLY === 'true',
+    };
+  }
   async save(userId: string, data: OfferDto, id?: string) {
     return this.serialized(async (tx) => {
       const seller = await this.seller(userId, true, tx);
@@ -118,13 +143,66 @@ export class SellerService {
       )
         throw new ForbiddenException('Product limit reached');
     }
+    const catalogOnly = process.env.MARKETPLACE_CATALOG_ONLY === 'true';
+    const previous = id
+      ? await tx.offer.findUnique({
+          where: { id },
+          select: { price: true, productId: true },
+        })
+      : null;
+    if (data.catalogProductId && data.catalogBarcode)
+      throw new BadRequestException('Supply only one catalog identifier');
+    const catalogWhere = data.catalogBarcode
+      ? { barcode: data.catalogBarcode }
+      : data.catalogProductId || (catalogOnly && previous)
+        ? { id: data.catalogProductId || previous!.productId }
+        : null;
+    let product = catalogWhere
+      ? await tx.product.findUnique({ where: catalogWhere })
+      : null;
+    if (catalogWhere && !product)
+      throw new NotFoundException('Catalog product not found');
+    if (catalogOnly && !catalogWhere)
+      throw new BadRequestException('Select a product from the catalog');
+    if (product && catalogWhere) {
+      if (previous && previous.productId !== product.id)
+        throw new BadRequestException(
+          'An existing offer cannot switch catalog products',
+        );
+      if (
+        !id &&
+        (await tx.offer.findUnique({
+          where: {
+            sellerId_productId: { sellerId: seller.id, productId: product.id },
+          },
+        }))
+      )
+        throw new ConflictException(
+          'You already list this product. Edit the existing offer.',
+        );
+      data = {
+        ...data,
+        title: product.modelName,
+        brandId: product.brandId,
+        categoryId: product.categoryId,
+        barcode: product.barcode ?? undefined,
+        descriptionAr: product.descriptionAr ?? undefined,
+        descriptionEn: product.descriptionEn ?? undefined,
+        images: Array.isArray(product.images)
+          ? product.images.filter(
+              (image): image is string => typeof image === 'string',
+            )
+          : [],
+      };
+    }
     if (
-      !(await tx.brand.findUnique({ where: { id: data.brandId } })) ||
-      !(await tx.category.findUnique({ where: { id: data.categoryId } }))
+      !product &&
+      (!(await tx.brand.findUnique({ where: { id: data.brandId } })) ||
+        !(await tx.category.findUnique({ where: { id: data.categoryId } })))
     )
       throw new BadRequestException('Unknown brand or category');
     const key = matchKey(data.brandId, data.title);
-    let product = data.barcode
+    product ??= data.barcode
       ? await tx.product.findUnique({ where: { barcode: data.barcode } })
       : null;
     if (product && product.brandId !== data.brandId)
@@ -170,9 +248,6 @@ export class SellerService {
       sku: data.sku || null,
       productUrl: data.productUrl || null,
     };
-    const previous = id
-      ? await tx.offer.findUnique({ where: { id }, select: { price: true } })
-      : null;
     const offer = await (id
       ? tx.offer.update({ where: { id }, data: fields })
       : tx.offer.create({ data: { ...fields, sellerId: seller.id } }));

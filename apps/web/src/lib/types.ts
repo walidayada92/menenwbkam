@@ -36,6 +36,7 @@ export interface Listing {
   product: Product;
 }
 export interface Seller {
+  catalogOnly?: boolean;
   workspaceRole?: string;
   features?: Record<string, boolean>;
   id: string;

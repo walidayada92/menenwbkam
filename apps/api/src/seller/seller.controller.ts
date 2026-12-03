@@ -9,6 +9,7 @@ import {
   Param,
   Post,
   Put,
+  Query,
   Req,
   UploadedFile,
   UseGuards,
@@ -22,7 +23,7 @@ import { resolve, join } from 'node:path';
 import { RolesGuard, AuthRequest } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { SellerService, publicSeller } from './seller.service';
-import { SellerProfileDto, OfferDto } from './seller.dto';
+import { SellerProfileDto, OfferDto, CatalogLookupDto } from './seller.dto';
 import { prisma } from '@menenwbkam/database';
 import { parseImport } from './import';
 import { ApiBearerAuth } from '@nestjs/swagger';
@@ -208,6 +209,12 @@ export class SellerController {
   @Get('offers') async offers(@Req() req: AuthRequest) {
     return this.service.offers(await this.actor(req, 'catalog'));
   }
+  @Get('catalog') async catalog(
+    @Req() req: AuthRequest,
+    @Query() query: CatalogLookupDto,
+  ) {
+    return this.service.catalog(await this.actor(req, 'writeCatalog'), query.q);
+  }
   @Post('offers') async create(
     @Req() req: AuthRequest,
     @Body() data: OfferDto,
@@ -237,15 +244,46 @@ export class SellerController {
   async import(
     @Req() req: AuthRequest,
     @UploadedFile() file?: Express.Multer.File,
+    @Body('preview') preview?: string,
+    @Body('imageMap') imageMap?: string,
   ) {
     if (!file) throw new BadRequestException('A CSV or XLSX file is required');
+    const actor = await this.actor(req, 'writeCatalog');
+    const filenames = new Set<string>();
     let rows: OfferDto[];
     try {
-      rows = await parseImport(file);
+      if (preview === '1') {
+        rows = await parseImport(file, (name) => {
+          filenames.add(name);
+          return '/api/uploads/00000000-0000-0000-0000-000000000000.png';
+        });
+        if (
+          process.env.MARKETPLACE_CATALOG_ONLY === 'true' &&
+          rows.some((row) => !row.catalogBarcode && !row.catalogProductId)
+        )
+          throw new BadRequestException(
+            'Each row must identify an existing catalog product',
+          );
+        return { rows: rows.length, filenames: [...filenames] };
+      }
+      const mapping: unknown =
+        imageMap === undefined ? null : JSON.parse(imageMap);
+      if (
+        imageMap !== undefined &&
+        (!mapping || typeof mapping !== 'object' || Array.isArray(mapping))
+      )
+        throw new BadRequestException('Invalid image mapping');
+      const images = mapping
+        ? new Map<string, unknown>(Object.entries(mapping))
+        : null;
+      rows = await parseImport(
+        file,
+        images ? (name) => images.get(name) : undefined,
+      );
     } catch (error) {
       if (error instanceof BadRequestException) throw error;
       throw new BadRequestException('Unable to parse file');
     }
-    return this.service.import(await this.actor(req, 'writeCatalog'), rows);
+    return this.service.import(actor, rows);
   }
 }

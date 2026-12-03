@@ -1,4 +1,4 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
@@ -13,23 +13,59 @@ import {
   Min,
   MinLength,
   Matches,
+  ValidateIf,
 } from 'class-validator';
+import { PickType } from '@nestjs/swagger';
 export class SellerProfileDto {
   @IsString() @MinLength(2) @MaxLength(160) businessName!: string;
   @IsString() @Matches(/^[0-9]{10}$/) commercialRegNo!: string;
   @IsOptional() @IsString() @MaxLength(2000) description?: string;
 }
 export class OfferDto {
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(100)
+  catalogProductId?: string;
+  @IsOptional()
+  @IsString()
+  @Matches(/^([0-9]{8}|[0-9]{12,14})$/)
+  catalogBarcode?: string;
   @IsOptional() @IsBoolean() isFeatured?: boolean;
-  @IsString() @MinLength(2) @MaxLength(200) title!: string;
-  @IsString() @MinLength(1) @MaxLength(100) brandId!: string;
-  @IsString() @MinLength(1) @MaxLength(100) categoryId!: string;
+  @ValidateIf(
+    (row: OfferDto, value) =>
+      (!row.catalogProductId && !row.catalogBarcode) || value !== undefined,
+  )
+  @IsString()
+  @MinLength(2)
+  @MaxLength(200)
+  title!: string;
+  @ValidateIf(
+    (row: OfferDto, value) =>
+      (!row.catalogProductId && !row.catalogBarcode) || value !== undefined,
+  )
+  @IsString()
+  @MinLength(1)
+  @MaxLength(100)
+  brandId!: string;
+  @ValidateIf(
+    (row: OfferDto, value) =>
+      (!row.catalogProductId && !row.catalogBarcode) || value !== undefined,
+  )
+  @IsString()
+  @MinLength(1)
+  @MaxLength(100)
+  categoryId!: string;
   @IsOptional()
   @IsString()
   @Matches(/^([0-9]{8}|[0-9]{12,14})$/)
   barcode?: string;
   @IsOptional() @IsString() @MaxLength(5000) descriptionAr?: string;
   @IsOptional() @IsString() @MaxLength(5000) descriptionEn?: string;
+  @ValidateIf(
+    (row: OfferDto, value) =>
+      (!row.catalogProductId && !row.catalogBarcode) || value !== undefined,
+  )
   @IsArray()
   @ArrayMaxSize(8)
   @Matches(/^(https:\/\/|\/api\/uploads\/[0-9a-f-]{36}\.(png|jpe?g|webp)$)/, {
@@ -47,6 +83,28 @@ export class OfferDto {
   @MaxLength(2000)
   productUrl?: string;
   @IsOptional() @IsString() @MaxLength(100) sku?: string;
+}
+export class CatalogProductDto extends PickType(OfferDto, [
+  'title',
+  'brandId',
+  'categoryId',
+  'barcode',
+  'descriptionAr',
+  'descriptionEn',
+  'images',
+]) {
+  @Transform(({ value }) =>
+    typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : value,
+  )
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(60)
+  packSize?: string;
+}
+
+export class CatalogLookupDto {
+  @IsString() @MinLength(2) @MaxLength(100) q!: string;
 }
 export class SearchDto {
   @IsOptional() @IsString() @MaxLength(100) q?: string;

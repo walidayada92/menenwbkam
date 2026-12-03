@@ -40,14 +40,29 @@ export function AdminDashboard({ locale }: { locale: string }) {
     setBusy(true);
     setMessage("");
     try {
-      await fn();
+      const result = await fn();
       if (refresh) await load(sellerPage, productPage);
-      setMessage(t.success);
+      setMessage(typeof result === "string" ? result : t.success);
     } catch (error) {
       setMessage((error as Error).message);
     } finally {
       setBusy(false);
     }
+  }
+  function importCatalog(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const body = new FormData(form);
+    void run(async () => {
+      const result = await api<{ imported: number; skipped: number }>(
+        "admin/products/import",
+        { method: "POST", body },
+      );
+      form.reset();
+      return locale === "ar"
+        ? `تمت إضافة ${result.imported} منتج، وتخطي ${result.skipped} منتج مكرر.`
+        : `Products added: ${result.imported}. Duplicates skipped: ${result.skipped}.`;
+    });
   }
   function merge(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -203,6 +218,38 @@ export function AdminDashboard({ locale }: { locale: string }) {
         </button>
       </div>
       <div className="dashboard-columns">
+        <form className="panel form-grid" onSubmit={importCatalog}>
+          <h2>
+            {locale === "ar"
+              ? "استيراد الكتالوج المشترك"
+              : "Import shared catalog"}
+          </h2>
+          <label>
+            {locale === "ar"
+              ? "ملف المنتجات (CSV أو Excel)"
+              : "Product file (CSV or Excel)"}
+            <input
+              name="file"
+              type="file"
+              accept=".csv,.xlsx"
+              required
+              disabled={busy}
+            />
+          </label>
+          <p>
+            <code>
+              title,brandId,categoryId,barcode,packSize,descriptionAr,descriptionEn,images
+            </code>
+          </p>
+          <p>
+            {locale === "ar"
+              ? "استخدم معرّفات العلامات والفئات الموجودة، وروابط الصور المصرح باستخدامها. افصل الروابط بعلامة |."
+              : "Use existing brand and category IDs and image links you have permission to use. Separate links with |."}
+          </p>
+          <button disabled={busy}>
+            {locale === "ar" ? "استيراد المنتجات" : "Import products"}
+          </button>
+        </form>
         <form className="panel form-grid" onSubmit={merge}>
           <h2>{t.merge}</h2>
           <p>{t.mergeHelp}</p>

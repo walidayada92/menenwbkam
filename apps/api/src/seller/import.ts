@@ -3,8 +3,8 @@ import { readSheet } from 'read-excel-file/node';
 import { parse } from 'csv-parse/sync';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
-import { OfferDto } from './seller.dto';
-const columns = [
+import { CatalogProductDto, OfferDto } from './seller.dto';
+const catalogColumns = [
   'title',
   'brandId',
   'categoryId',
@@ -12,12 +12,48 @@ const columns = [
   'descriptionAr',
   'descriptionEn',
   'images',
+];
+const offerColumns = [
+  ...catalogColumns,
+  'catalogProductId',
+  'catalogBarcode',
   'price',
   'stock',
   'productUrl',
   'sku',
 ];
-export async function parseImport(file: Express.Multer.File) {
+const localImage = /^[^/\\:|]{1,180}\.(?:png|jpe?g|webp)$/i;
+const uploadedImage = /^\/api\/uploads\/[0-9a-f-]{36}\.(?:png|jpe?g|webp)$/;
+
+export async function parseImport(
+  file: Express.Multer.File,
+  resolveImage?: (filename: string) => unknown,
+) {
+  return parseSheet(
+    file,
+    OfferDto,
+    offerColumns,
+    ['price', 'stock'],
+    resolveImage,
+  );
+}
+
+export function parseCatalogImport(file: Express.Multer.File) {
+  return parseSheet(file, CatalogProductDto, [...catalogColumns, 'packSize'], [
+    'title',
+    'brandId',
+    'categoryId',
+    'images',
+  ]);
+}
+
+async function parseSheet<T extends object>(
+  file: Express.Multer.File,
+  rowType: new () => T,
+  columns: string[],
+  required: string[],
+  resolveImage?: (filename: string) => unknown,
+) {
   let cells: unknown[][];
   if (/\.xlsx$/i.test(file.originalname))
     cells = await readSheet(file.buffer, 1);
@@ -43,17 +79,16 @@ export async function parseImport(file: Express.Multer.File) {
     names.some((h) => !columns.includes(h))
   )
     throw new BadRequestException('Invalid or duplicate CSV headers');
-  for (const required of [
-    'title',
-    'brandId',
-    'categoryId',
-    'images',
-    'price',
-    'stock',
-  ])
-    if (!names.includes(required))
-      throw new BadRequestException('Missing column: ' + required);
-  const rows: OfferDto[] = [];
+  const headers =
+    rowType === OfferDto &&
+    !names.includes('catalogProductId') &&
+    !names.includes('catalogBarcode')
+      ? [...required, 'title', 'brandId', 'categoryId', 'images']
+      : required;
+  for (const header of headers)
+    if (!names.includes(header))
+      throw new BadRequestException('Missing column: ' + header);
+  const rows: T[] = [];
   for (let i = 1; i < cells.length; i++) {
     const raw: Record<string, unknown> = {};
     if (cells[i].length > names.length)
@@ -73,8 +108,17 @@ export async function parseImport(file: Express.Multer.File) {
     raw.images = (typeof raw.images === 'string' ? raw.images : '')
       .split('|')
       .map((v) => v.trim())
-      .filter(Boolean);
-    const dto = plainToInstance(OfferDto, raw);
+      .filter(Boolean)
+      .map((value) => {
+        if (!resolveImage || !localImage.test(value)) return value;
+        const url = resolveImage(value);
+        if (typeof url !== 'string' || !uploadedImage.test(url))
+          throw new BadRequestException(
+            'Missing uploaded image in row ' + (i + 1) + ': ' + value,
+          );
+        return url;
+      });
+    const dto = plainToInstance(rowType, raw);
     const errors = await validate(dto, {
       whitelist: true,
       forbidNonWhitelisted: true,

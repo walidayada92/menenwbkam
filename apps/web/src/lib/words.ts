@@ -76,7 +76,7 @@ export function words(locale: string) {
         englishDescription: "الوصف بالإنجليزية",
         bulk: "رفع جماعي CSV / XLSX",
         bulkHelp:
-          "الاستيراد كامل أو لا شيء، بحد أقصى 500 صف. افصل روابط الصور بعلامة |.",
+          "يُحفظ جدول المنتجات دفعة واحدة بحد أقصى ٥٠٠ صف.",
         template: "تحميل قالب CSV",
         import: "استيراد",
         confirmDelete: "هل تريد حذف هذا العرض؟",
@@ -179,7 +179,7 @@ export function words(locale: string) {
         englishDescription: "English description",
         bulk: "Bulk CSV / XLSX upload",
         bulkHelp:
-          "Imports are all-or-nothing, up to 500 rows. Separate image URLs with |.",
+          "Product rows are saved together, up to 500 rows per import.",
         template: "Download CSV template",
         import: "Import",
         confirmDelete: "Delete this offer?",

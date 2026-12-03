@@ -11,13 +11,18 @@ import {
   Query,
   Res,
   StreamableFile,
+  UploadedFile,
   UseGuards,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { memoryStorage } from 'multer';
 import { prisma, Prisma } from '@menenwbkam/database';
 import { RolesGuard } from '../auth/roles.guard';
 import { Roles } from '../auth/roles.decorator';
 import { ReviewDto, MergeDto, TaxonomyDto, AdminPageDto } from './admin.dto';
-import { publicSeller } from '../seller/seller.service';
+import { matchKey, publicSeller } from '../seller/seller.service';
+import { parseCatalogImport } from '../seller/import';
 import { resolve, basename } from 'node:path';
 import { createReadStream } from 'node:fs';
 import { access } from 'node:fs/promises';
@@ -109,6 +114,41 @@ export class AdminController {
       take: 50,
       skip: (query.page - 1) * 50,
     });
+  }
+  @Post('products/import')
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: memoryStorage(),
+      limits: { fileSize: 2 * 1024 * 1024, files: 1 },
+    }),
+  )
+  async importProducts(@UploadedFile() file?: Express.Multer.File) {
+    if (!file) throw new BadRequestException('A CSV or XLSX file is required');
+    try {
+      const rows = await parseCatalogImport(file);
+      const result = await prisma.product.createMany({
+        data: rows.map(({ title, brandId, barcode, packSize, ...fields }) => {
+          const modelName = packSize
+            ? `${title.trim()} (${packSize})`
+            : title.trim();
+          return {
+            ...fields,
+            brandId,
+            barcode,
+            modelName,
+            matchKey: matchKey(brandId, modelName),
+          };
+        }),
+        skipDuplicates: true,
+      });
+      return { imported: result.count, skipped: rows.length - result.count };
+    } catch (error) {
+      if (error instanceof BadRequestException) throw error;
+      if ((error as { code?: string }).code === 'P2003')
+        throw new BadRequestException('Use existing brand and category IDs');
+      if (error instanceof Prisma.PrismaClientKnownRequestError) throw error;
+      throw new BadRequestException('Unable to parse catalog file');
+    }
   }
   @Post('products/merge') async merge(@Body() body: MergeDto) {
     if (body.sourceId === body.targetId)

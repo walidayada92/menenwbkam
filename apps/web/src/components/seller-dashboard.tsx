@@ -1,9 +1,15 @@
 "use client";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { api } from "@/lib/api";
 import { words, money } from "@/lib/words";
 import { Seller, Listing, Taxonomy, User } from "@/lib/types";
+import { SellerBulkImport } from "./seller-bulk-import";
+import {
+  SellerCatalogPicker,
+  type CatalogChoice,
+} from "./seller-catalog-picker";
 export function SellerDashboard({
   locale,
   profileOnly = false,
@@ -12,6 +18,9 @@ export function SellerDashboard({
   profileOnly?: boolean;
 }) {
   const t = words(locale);
+  const [catalogProduct, setCatalogProduct] = useState<CatalogChoice | null>(
+    null,
+  );
   const [seller, setSeller] = useState<Seller | null>(null),
     [offers, setOffers] = useState<Listing[]>([]),
     [taxonomy, setTaxonomy] = useState<Taxonomy>({
@@ -97,10 +106,14 @@ export function SellerDashboard({
       isFeatured: data.isFeatured === "on",
       price: Number(data.price),
       stock: Number(data.stock),
-      images: String(data.images)
-        .split(/\r?\n/)
-        .map((s) => s.trim())
-        .filter(Boolean),
+      ...(!catalogSelection
+        ? {
+            images: String(data.images)
+              .split(/\r?\n/)
+              .map((s) => s.trim())
+              .filter(Boolean),
+          }
+        : { catalogProductId: catalogSelection.id }),
     };
     for (const key of ["barcode", "sku", "productUrl"])
       if (!payload[key as keyof typeof payload])
@@ -111,6 +124,7 @@ export function SellerDashboard({
         body: JSON.stringify(payload),
       });
       setEditing(null);
+      setCatalogProduct(null);
       setFormOpen(false);
     });
   }
@@ -125,6 +139,9 @@ export function SellerDashboard({
   const canWrite =
     !seller?.workspaceRole ||
     ["OWNER", "MANAGER", "CATALOG"].includes(seller.workspaceRole);
+  const catalogSelection =
+    catalogProduct || (seller?.catalogOnly ? editing?.product : undefined);
+  const catalogFieldsHidden = Boolean(catalogSelection || seller?.catalogOnly);
   if (!ready) return <p className="content">{t.loading}</p>;
   if (user?.role !== "SELLER")
     return (
@@ -225,6 +242,7 @@ export function SellerDashboard({
                 disabled={busy || formOpen || seller?.status !== "APPROVED"}
                 onClick={() => {
                   setEditing(null);
+                  setCatalogProduct(null);
                   setFormOpen(true);
                 }}
               >
@@ -244,54 +262,90 @@ export function SellerDashboard({
                   ? "احفظ هذا المنتج أو ألغِ التعديل قبل إدارة المنتجات الأخرى."
                   : "Save or cancel this product before managing other products."}
               </p>
-              <label>
-                {t.product}
-                <input
-                  name="title"
-                  required
-                  minLength={2}
-                  maxLength={200}
-                  defaultValue={editing?.title}
+              {!editing && !catalogProduct && (
+                <SellerCatalogPicker
+                  locale={locale}
+                  onSelect={setCatalogProduct}
                 />
-              </label>
-              <label>
-                {t.brand}
-                <select
-                  name="brandId"
-                  required
-                  defaultValue={editing?.product.brandId || ""}
-                >
-                  <option value="">{t.brand}</option>
-                  {taxonomy.brands.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {label(b)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                {t.category}
-                <select
-                  name="categoryId"
-                  required
-                  defaultValue={editing?.product.categoryId || ""}
-                >
-                  <option value="">{t.category}</option>
-                  {taxonomy.categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {label(c)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                {t.barcode}
-                <input
-                  name="barcode"
-                  pattern="([0-9]{8}|[0-9]{12,14})"
-                  defaultValue={editing?.product.barcode || ""}
-                />
-              </label>
+              )}
+              {catalogSelection && (
+                <div className="full-width">
+                  {catalogSelection.images[0] && (
+                    <Image
+                      unoptimized
+                      src={catalogSelection.images[0]}
+                      alt=""
+                      width={48}
+                      height={48}
+                    />
+                  )}
+                  <strong>{catalogSelection.modelName}</strong>{" "}
+                  {catalogSelection.barcode && (
+                    <small>{catalogSelection.barcode}</small>
+                  )}
+                  {catalogProduct && (
+                    <button
+                      type="button"
+                      className="secondary"
+                      onClick={() => setCatalogProduct(null)}
+                    >
+                      {locale === "ar" ? "تغيير المنتج" : "Change product"}
+                    </button>
+                  )}
+                </div>
+              )}
+              {!catalogFieldsHidden && (
+                <>
+                  <label>
+                    {t.product}
+                    <input
+                      name="title"
+                      required
+                      minLength={2}
+                      maxLength={200}
+                      defaultValue={editing?.title}
+                    />
+                  </label>
+                  <label>
+                    {t.brand}
+                    <select
+                      name="brandId"
+                      required
+                      defaultValue={editing?.product.brandId || ""}
+                    >
+                      <option value="">{t.brand}</option>
+                      {taxonomy.brands.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {label(b)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    {t.category}
+                    <select
+                      name="categoryId"
+                      required
+                      defaultValue={editing?.product.categoryId || ""}
+                    >
+                      <option value="">{t.category}</option>
+                      {taxonomy.categories.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {label(c)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    {t.barcode}
+                    <input
+                      name="barcode"
+                      pattern="([0-9]{8}|[0-9]{12,14})"
+                      defaultValue={editing?.product.barcode || ""}
+                    />
+                  </label>
+                </>
+              )}
               <label>
                 {t.price}
                 <input
@@ -331,42 +385,46 @@ export function SellerDashboard({
                   defaultValue={editing?.productUrl || ""}
                 />
               </label>
-              <label>
-                {t.arabicDescription}
-                <textarea
-                  name="descriptionAr"
-                  maxLength={5000}
-                  defaultValue={editing?.descriptionAr || ""}
-                />
-              </label>
-              <label>
-                {t.englishDescription}
-                <textarea
-                  name="descriptionEn"
-                  maxLength={5000}
-                  defaultValue={editing?.descriptionEn || ""}
-                />
-              </label>
-              <label className="full-width">
-                {t.images}
-                <textarea
-                  name="images"
-                  defaultValue={editing?.images.join("\n") || ""}
-                />
-                <span className="image-upload">
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    onChange={uploadProductImage}
-                    disabled={busy}
-                  />
-                  <small>
-                    {locale === "ar"
-                      ? "أو اختر صورة PNG أو JPG أو WebP (حتى 5 ميجابايت)"
-                      : "Or choose a PNG, JPG, or WebP image (up to 5 MB)"}
-                  </small>
-                </span>
-              </label>
+              {!catalogFieldsHidden && (
+                <>
+                  <label>
+                    {t.arabicDescription}
+                    <textarea
+                      name="descriptionAr"
+                      maxLength={5000}
+                      defaultValue={editing?.descriptionAr || ""}
+                    />
+                  </label>
+                  <label>
+                    {t.englishDescription}
+                    <textarea
+                      name="descriptionEn"
+                      maxLength={5000}
+                      defaultValue={editing?.descriptionEn || ""}
+                    />
+                  </label>
+                  <label className="full-width">
+                    {t.images}
+                    <textarea
+                      name="images"
+                      defaultValue={editing?.images.join("\n") || ""}
+                    />
+                    <span className="image-upload">
+                      <input
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        onChange={uploadProductImage}
+                        disabled={busy}
+                      />
+                      <small>
+                        {locale === "ar"
+                          ? "أو اختر صورة PNG أو JPG أو WebP (حتى 5 ميجابايت)"
+                          : "Or choose a PNG, JPG, or WebP image (up to 5 MB)"}
+                      </small>
+                    </span>
+                  </label>
+                </>
+              )}
               {seller?.features?.featuredBadge && (
                 <label className="check-label">
                   <input
@@ -378,7 +436,10 @@ export function SellerDashboard({
                 </label>
               )}
               <div className="actions">
-                <button type="submit" disabled={busy}>
+                <button
+                  type="submit"
+                  disabled={busy || (seller?.catalogOnly && !catalogSelection)}
+                >
                   {t.submit}
                 </button>
                 <button
@@ -388,6 +449,7 @@ export function SellerDashboard({
                   onClick={() => {
                     setFormOpen(false);
                     setEditing(null);
+                    setCatalogProduct(null);
                   }}
                 >
                   {t.cancel}
@@ -481,27 +543,15 @@ export function SellerDashboard({
                   .map((c) => label(c) + " = " + c.id)
                   .join(" · ")}
               </p>
-              <form
-                className="actions"
-                onSubmit={(e) => upload(e, "seller/import")}
-              >
-                <input
-                  name="file"
-                  aria-label={t.bulk}
-                  type="file"
-                  accept=".csv,.xlsx"
-                  required
-                />
-                <button
-                  disabled={
-                    busy ||
-                    seller?.status !== "APPROVED" ||
-                    !seller?.features?.bulkUpload
-                  }
-                >
-                  {t.import}
-                </button>
-              </form>
+              <SellerBulkImport
+                locale={locale}
+                disabled={
+                  busy ||
+                  seller?.status !== "APPROVED" ||
+                  !seller?.features?.bulkUpload
+                }
+                onImported={load}
+              />
             </div>
           )}
         </>
