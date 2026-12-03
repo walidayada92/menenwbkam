@@ -9,6 +9,12 @@ model SiteVisitor {
   @@index([lastSeenAt])
 }
 
+model MarketplaceUpload {
+  filename    String  @id
+  publicImage Boolean
+  content     Bytes
+}
+
 model ExternalSource {
   id              String            @id @default(cuid())
   name            String

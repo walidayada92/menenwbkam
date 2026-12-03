@@ -24,8 +24,10 @@ The marketplace integration branch adds shopper, seller and admin routes
 alongside the comparison site. For a marketplace preview, configure a separate
 API with a random `JWT_SECRET` of at least 32 characters, a migrated preview
 database, and the existing shared `API_PROXY_SECRET`. Point the matching web
-preview at that API. Use durable storage for seller image uploads before a
-production marketplace rollout.
+preview at that API. Apply database migrations before deploying the
+marketplace. The Vercel API stores seller images and verification documents
+in PostgreSQL, with verification downloads restricted to administrators.
+Live seller subscription payments require a payment provider.
 
 Use Vercel for the Next.js web application. Use a second Vercel project for the
 NestJS API, or run the API container on a persistent Node/Docker host. Use managed

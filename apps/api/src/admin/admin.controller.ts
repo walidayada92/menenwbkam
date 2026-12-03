@@ -69,9 +69,18 @@ export class AdminController {
       process.env.UPLOAD_DIR || './uploads',
       seller.verificationPath,
     );
-    await access(path).catch(() => {
-      throw new NotFoundException();
-    });
+    const file =
+      process.env.VERCEL === '1'
+        ? await prisma.marketplaceUpload.findFirst({
+            where: { filename: seller.verificationPath, publicImage: false },
+            select: { content: true },
+          })
+        : null;
+    if (process.env.VERCEL === '1' && !file) throw new NotFoundException();
+    if (!file)
+      await access(path).catch(() => {
+        throw new NotFoundException();
+      });
     res.setHeader('Content-Type', 'application/octet-stream');
     res.setHeader(
       'Content-Disposition',
@@ -83,7 +92,9 @@ export class AdminController {
     );
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Cache-Control', 'no-store');
-    return new StreamableFile(createReadStream(path));
+    return file
+      ? new StreamableFile(file.content)
+      : new StreamableFile(createReadStream(path));
   }
   @Post('brands') brand(@Body() body: TaxonomyDto) {
     return prisma.brand.create({ data: body });

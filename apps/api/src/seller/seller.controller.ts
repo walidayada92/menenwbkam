@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   NotFoundException,
   Body,
   Controller,
@@ -90,9 +91,38 @@ export class SellerController {
         'Only PDF, PNG and JPEG documents are accepted',
       );
     const seller = await this.service.seller(await this.actor(req, 'owner'));
+    const name = randomUUID() + (pdf ? '.pdf' : png ? '.png' : '.jpg');
+    if (process.env.VERCEL === '1') {
+      return prisma.$transaction(async (tx) => {
+        const updated = await tx.seller.updateMany({
+          where: { id: seller.id, verificationPath: seller.verificationPath },
+          data: {
+            verificationPath: name,
+            verificationName: file.originalname.slice(0, 200),
+            status: 'PENDING',
+          },
+        });
+        if (!updated.count)
+          throw new ConflictException('Verification changed. Please retry.');
+        await tx.marketplaceUpload.create({
+          data: {
+            filename: name,
+            publicImage: false,
+            content: new Uint8Array(file.buffer),
+          },
+        });
+        if (seller.verificationPath)
+          await tx.marketplaceUpload.deleteMany({
+            where: { filename: seller.verificationPath, publicImage: false },
+          });
+        return tx.seller.findUniqueOrThrow({
+          where: { id: seller.id },
+          select: publicSeller,
+        });
+      });
+    }
     const root = resolve(process.env.UPLOAD_DIR || './uploads');
     await mkdir(root, { recursive: true });
-    const name = randomUUID() + (pdf ? '.pdf' : png ? '.png' : '.jpg');
     const path = join(root, name);
     await writeFile(path, file.buffer, { flag: 'wx' });
     try {
@@ -131,10 +161,20 @@ export class SellerController {
       throw new BadRequestException(
         'Only PNG, JPEG and WebP images are accepted',
       );
-    const root = resolve(process.env.UPLOAD_IMAGE_DIR || './uploads/images');
-    await mkdir(root, { recursive: true });
     const name = randomUUID() + (png ? '.png' : webp ? '.webp' : '.jpg');
-    await writeFile(join(root, name), file.buffer, { flag: 'wx' });
+    if (process.env.VERCEL === '1') {
+      await prisma.marketplaceUpload.create({
+        data: {
+          filename: name,
+          publicImage: true,
+          content: new Uint8Array(file.buffer),
+        },
+      });
+    } else {
+      const root = resolve(process.env.UPLOAD_IMAGE_DIR || './uploads/images');
+      await mkdir(root, { recursive: true });
+      await writeFile(join(root, name), file.buffer, { flag: 'wx' });
+    }
     return { url: '/api/uploads/' + name };
   }
   @Post('product-images')
