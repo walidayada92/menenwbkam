@@ -246,7 +246,13 @@ export function SellerDashboard({
                   setFormOpen(true);
                 }}
               >
-                {t.add} +
+                {seller?.catalogOnly
+                  ? locale === "ar"
+                    ? "إضافة من الكتالوج"
+                    : "Add from catalog"
+                  : locale === "ar"
+                    ? "إضافة من الكتالوج أو يدويًا"
+                    : "Add from catalog or manually"}
               </button>
             )}
           </div>
