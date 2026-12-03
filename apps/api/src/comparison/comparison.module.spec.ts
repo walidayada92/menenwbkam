@@ -1,9 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { Test } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
 import request from 'supertest';
 const { database } = vi.hoisted(() => ({
-  database: { $queryRaw: vi.fn().mockResolvedValue([]), $disconnect: vi.fn() },
+  database: {
+    $queryRaw: vi.fn().mockResolvedValue([]),
+    $disconnect: vi.fn(),
+    user: { findUnique: vi.fn() },
+  },
 }));
 vi.mock('@menenwbkam/database', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -12,9 +17,11 @@ vi.mock('@menenwbkam/database', async (importOriginal) => ({
 import { AppModule } from '../app.module';
 import { configureApp } from '../setup';
 
-describe('Comparison-only API surface', () => {
+describe('Comparison and marketplace API surface', () => {
   let app: INestApplication;
   beforeAll(async () => {
+    vi.stubEnv('JWT_SECRET', 'test-only-jwt-secret-at-least-32-characters');
+    vi.stubEnv('EXTERNAL_SYNC_ENABLED', 'false');
     const module = await Test.createTestingModule({
       imports: [AppModule],
     }).compile();
@@ -23,7 +30,8 @@ describe('Comparison-only API surface', () => {
     await app.init();
   });
   afterAll(async () => {
-    await app.close();
+    await app?.close();
+    vi.unstubAllEnvs();
   });
   it('serves liveness, readiness, normalized searches and indexed autocomplete', async () => {
     await request(app.getHttpServer()).get('/health/live').expect(200);
@@ -44,16 +52,25 @@ describe('Comparison-only API surface', () => {
     ]);
   });
   it.each([
-    '/auth/login',
-    '/auth/register',
-    '/seller/products',
+    '/auth/me',
+    '/seller/workspaces',
     '/orders',
     '/shopper/cart',
     '/admin/external-pipeline/status',
-    '/catalog/products',
-  ])('does not expose marketplace endpoint %s', async (path) => {
-    await request(app.getHttpServer()).get(path).expect(404);
-    await request(app.getHttpServer()).post(path).send({}).expect(404);
+  ])('requires authentication for %s', async (path) => {
+    await request(app.getHttpServer()).get(path).expect(401);
+  });
+  it('denies admin access to an authenticated shopper', async () => {
+    database.user.findUnique.mockResolvedValueOnce({
+      id: 'shopper',
+      role: 'SHOPPER',
+      email: 'shopper@example.test',
+    });
+    const token = app.get(JwtService).sign({ sub: 'shopper' });
+    await request(app.getHttpServer())
+      .get('/admin/external-pipeline/status')
+      .set('authorization', 'Bearer ' + token)
+      .expect(403);
   });
   it('rejects oversized queries', async () => {
     await request(app.getHttpServer())

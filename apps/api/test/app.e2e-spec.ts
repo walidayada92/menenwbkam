@@ -279,7 +279,7 @@ describe('Marketplace workflows with PostgreSQL', () => {
       ),
     ).toBe(150);
     const ac = await request(app.getHttpServer())
-      .get('/catalog/autocomplete')
+      .get('/catalog/marketplace-autocomplete')
       .query({ q: 'Test Phone' })
       .expect(200);
     expect(ac.body.some((p: { id: string }) => p.id === productId)).toBe(true);

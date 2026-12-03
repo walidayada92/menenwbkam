@@ -20,6 +20,13 @@ branch with a wholesale checkout of the old AppModule or home page.
 
 ## Recommended initial hosting
 
+The marketplace integration branch adds shopper, seller and admin routes
+alongside the comparison site. For a marketplace preview, configure a separate
+API with a random `JWT_SECRET` of at least 32 characters, a migrated preview
+database, and the existing shared `API_PROXY_SECRET`. Point the matching web
+preview at that API. Use durable storage for seller image uploads before a
+production marketplace rollout.
+
 Use Vercel for the Next.js web application. Use a second Vercel project for the
 NestJS API, or run the API container on a persistent Node/Docker host. Use managed
 PostgreSQL 16+ with TLS, backups and a pooled runtime connection string.

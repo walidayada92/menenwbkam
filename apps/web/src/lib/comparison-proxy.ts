@@ -1,17 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createHmac } from "node:crypto";
 
+const comparisonRead = /^catalog\/(external-prices|autocomplete|search-intent|comparison-products\/[A-Za-z0-9_-]{1,100})$/;
+const comparisonWrites = new Set(["catalog/external-prices/discover", "site-visitors"]);
+
+export function isComparisonTarget(target: string) {
+  return comparisonRead.test(target) || comparisonWrites.has(target);
+}
+
 export async function comparisonProxy(
   request: NextRequest,
   { params }: { params: Promise<{ path: string[] }> },
 ) {
   const { path } = await params;
   const target = path.join("/");
-  const read =
-    /^catalog\/(external-prices|autocomplete|search-intent)$/.test(target) ||
-    /^catalog\/comparison-products\/[A-Za-z0-9_-]{1,100}$/.test(target);
-  const write =
-    target === "catalog/external-prices/discover" || target === "site-visitors";
+  const read = comparisonRead.test(target);
+  const write = comparisonWrites.has(target);
   if (!read && !write)
     return NextResponse.json({ message: "Not found" }, { status: 404 });
   if (

@@ -54,6 +54,8 @@ try {
   launch(["dist/main.js"], resolve(root, "apps/api"), {
     PORT: String(apiPort),
     PUBLIC_DISCOVERY_ENABLED: "false",
+    EXTERNAL_SYNC_ENABLED: "false",
+    JWT_SECRET: randomBytes(32).toString("hex"),
   });
   launch(
     [
@@ -72,7 +74,7 @@ try {
     assert.equal(response.status, 200);
     const text = await response.text();
     assert.ok(text.includes('dir="' + (locale === "ar" ? "rtl" : "ltr") + '"'));
-    assert.ok(!/href="\/(ar|en)\/(signup|account|cart|seller)/.test(text));
+    assert.ok(text.includes(`href="/${locale}/marketplace"`));
     for (const path of ["about", "privacy", "terms"])
       assert.equal((await fetch(base + "/" + locale + "/" + path)).status, 200);
     for (const path of [
@@ -81,29 +83,35 @@ try {
       "cart",
       "seller",
       "orders",
-      "checkout/item",
+      "marketplace",
     ])
-      assert.equal((await fetch(base + "/" + locale + "/" + path)).status, 404);
+      assert.equal((await fetch(base + "/" + locale + "/" + path)).status, 200);
   }
   for (const path of [
-    "auth/register",
-    "auth/login",
-    "seller/products",
+    "auth/me",
+    "seller/workspaces",
     "shopper/cart",
     "orders",
     "admin/external-pipeline/status",
   ]) {
     assert.equal(
-      (
-        await fetch(base + "/api/" + path, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: "{}",
-        })
-      ).status,
-      404,
+      (await fetch(base + "/api/" + path)).status,
+      401,
     );
   }
+  assert.equal(
+    (await fetch(base + "/api/auth/login", {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: "https://example.invalid" },
+      body: "{}",
+    })).status,
+    403,
+  );
+  const signOut = await fetch(base + "/api/session", { method: "DELETE" });
+  assert.equal(signOut.status, 200);
+  assert.ok(signOut.headers.getSetCookie().some((cookie) =>
+    cookie.startsWith("mw_session=") && cookie.includes("Max-Age=0"),
+  ));
   assert.equal((await fetch(api + "/catalog/autocomplete?q=tv")).status, 401);
   for (const q of ["tv", "iphone 17", "تيليفيزون"]) {
     const response = await fetch(
@@ -140,7 +148,7 @@ try {
   assert.equal((await fetch(base + "/robots.txt")).status, 200);
   assert.equal((await fetch(base + "/sitemap.xml")).status, 200);
   console.log(
-    "Comparison production smoke passed: ar/en, information pages, no marketplace routes, protected API, prices, aliases, autocomplete and metadata.",
+    "Comparison and marketplace smoke passed: ar/en, shopper and dashboard routes, protected APIs, prices, aliases, autocomplete and metadata.",
   );
 } catch (error) {
   console.error(logs);

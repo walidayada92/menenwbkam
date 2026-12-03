@@ -7,12 +7,12 @@ const pages = {
     ar: "عن منين وبكام",
     enText: [
       "Menenwbkam helps you compare product prices across Saudi stores without creating an account. Search, compare the same model and variant, then visit the store to buy.",
-      "We are a comparison service, not a marketplace or a seller. We do not take orders, collect payments, or provide delivery. The linked store handles the purchase, warranty, returns and customer support.",
+      "External offers link to the retailer, which handles the purchase, warranty, returns and support. The marketplace also lets shoppers place orders with participating sellers, who handle fulfillment and delivery.",
       "Coverage is limited to the stores and products we can monitor. An unavailable source may have no results. We do not claim to include every offer in the market.",
     ],
     arText: [
       "منين وبكام يساعدك على مقارنة أسعار المنتجات في المتاجر السعودية بدون إنشاء حساب. ابحث وقارن نفس الموديل والنسخة، ثم انتقل للمتجر للشراء.",
-      "نحن خدمة مقارنة ولسنا متجرًا أو سوقًا إلكترونيًا. لا نستقبل طلبات أو مدفوعات ولا نقدم التوصيل. المتجر هو المسؤول عن الشراء والضمان والاسترجاع وخدمة العملاء.",
+      "العروض الخارجية تنقلك إلى المتجر الذي يتولى الشراء والضمان والاسترجاع والدعم. يمكنك أيضًا تقديم طلبات لدى التجار المشاركين في السوق، ويتولى التاجر تنفيذ الطلب والتوصيل.",
       "تغطيتنا تقتصر على المتاجر والمنتجات التي يمكننا متابعة أسعارها. قد لا تظهر نتائج لمصدر غير متاح، ولا ندعي تغطية جميع عروض السوق.",
     ],
   },
@@ -20,7 +20,7 @@ const pages = {
     en: "Privacy & browser storage",
     ar: "الخصوصية وتخزين المتصفح",
     enText: [
-      "This release has no user accounts or social login. Your last eight submitted searches are stored in this browser’s local storage. They are not synced to an account. Focus an empty search box and choose Clear to remove them.",
+      "Comparison works without an account. When you sign in to the marketplace, we use a browser cookie to keep you signed in. We use account, contact and order details to provide marketplace features. Your last eight searches are stored in this browser. Focus an empty search box and choose Clear to remove them.",
       "Search text is sent to our search API to retrieve prices and suggestions. When collection is enabled, a search may be retained as a collection schedule and sent to store search pages. Avoid entering personal information into the search box.",
       "Our hosting and infrastructure providers process requests and may retain operational logs such as IP addresses, request URLs and error information. Production access-log retention is controlled by those providers.",
       "We do not add advertising or third-party analytics trackers in this release. Clicking a store link opens an external website whose own privacy policy applies.",
@@ -28,7 +28,7 @@ const pages = {
       "The online count uses the latest check-in time for each browser. The site sends check-ins while a tab is visible and counts browsers that checked in within the past two minutes.",
     ],
     arText: [
-      "هذا الإصدار بدون حسابات أو تسجيل دخول اجتماعي. آخر ثماني عمليات بحث تُحفظ في التخزين المحلي لهذا المتصفح ولا تتزامن مع حساب. لمسحها، افتح مربع البحث فارغًا واضغط «مسح».",
+      "يمكنك مقارنة الأسعار دون حساب. عند تسجيل الدخول إلى السوق، نستخدم ملف تعريف ارتباط لإبقاء جلستك مفتوحة. نستخدم بيانات الحساب والتواصل والطلبات لتشغيل ميزات السوق. تُحفظ آخر ثماني عمليات بحث في هذا المتصفح. لمسحها، افتح مربع البحث فارغًا واضغط «مسح».",
       "نرسل نص البحث إلى واجهة البحث لإظهار الأسعار والاقتراحات. عند تفعيل جمع البيانات قد يُحفظ البحث كجدول متابعة ويُرسل إلى صفحات بحث المتاجر. لا تكتب معلومات شخصية في البحث.",
       "يعالج مزودو الاستضافة والبنية التحتية الطلبات وقد يحتفظون بسجلات تشغيل تشمل عناوين الإنترنت وروابط الطلبات والأخطاء. يتحكم هؤلاء المزودون في مدة الاحتفاظ بسجلات الاستضافة.",
       "لا نضيف أدوات تتبع إعلانية أو تحليلات خارجية في هذا الإصدار. عند فتح رابط متجر تنطبق سياسة الخصوصية الخاصة بذلك المتجر.",

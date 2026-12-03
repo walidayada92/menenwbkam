@@ -3,7 +3,8 @@ import { NextIntlClientProvider } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 import Link from "next/link";
 import Image from "next/image";
-import { ComparisonNav } from "@/components/comparison-nav";
+import { MainNav } from "@/components/main-nav";
+import { ShoppingAccessProvider } from "@/components/shopping-access";
 import { SiteVisitorCount } from "@/components/site-visitor-count";
 import type { Metadata } from "next";
 import { siteUrl } from "@/lib/site";
@@ -41,13 +42,17 @@ export default async function RootLayout({
               <Image src="/menenwbkam-logo.svg" width={40} height={40} alt="" />
               {ar ? "منين وبكام" : "Menenwbkam"}
             </Link>
-            <ComparisonNav locale={locale} />
+            <MainNav locale={locale} />
           </header>
-          <main id="main-content">{children}</main>
+          <main id="main-content">
+            <ShoppingAccessProvider locale={locale}>
+              {children}
+            </ShoppingAccessProvider>
+          </main>
           <footer>
             {ar
-              ? "منين وبكام لمقارنة الأسعار. الشراء والدفع والتوصيل من خلال المتجر مباشرة."
-              : "Menenwbkam compares prices. Purchases, payments and delivery are handled directly by the store."}
+              ? "قارن أسعار المتاجر الخارجية، أو اطلب من التجار في السوق. يتولى التاجر تنفيذ الطلب والتوصيل."
+              : "Compare prices at external stores or order from marketplace sellers. Sellers handle fulfillment and delivery."}
             <div className="footer-links">
               <Link href={"/" + locale + "/about"}>
                 {ar ? "عن الموقع" : "About"}

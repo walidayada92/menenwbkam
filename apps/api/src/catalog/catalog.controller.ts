@@ -1,21 +1,17 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { CatalogService } from './catalog.service';
 import { SearchDto } from '../seller/seller.dto';
-import { searchIntent } from './search-intent';
 import { externalSuggestions } from '../external-sync/search-index';
 @Controller('catalog')
 export class CatalogController {
   constructor(private service: CatalogService) {}
-  @Get('search-intent') intent(@Query() query: SearchDto) {
-    return searchIntent(query.q || '');
-  }
   @Get('taxonomy') taxonomy() {
     return this.service.taxonomy();
   }
   @Get('products') search(@Query() query: SearchDto) {
     return this.service.search(query);
   }
-  @Get('autocomplete') async autocomplete(@Query() query: SearchDto) {
+  @Get('marketplace-autocomplete') async autocomplete(@Query() query: SearchDto) {
     if (!query.q?.trim()) return [];
     query.page = 1;
     const [catalog, external] = await Promise.all([

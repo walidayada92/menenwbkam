@@ -80,6 +80,14 @@ export function MainNav({ locale }: { locale: string }) {
   }, []);
   return (
     <nav aria-label={ar ? "القائمة الرئيسية" : "Main navigation"}>
+      <Link href={`/${locale}`}>
+        <MenuIcon name="compare" />
+        {ar ? "قارن الأسعار" : "Compare prices"}
+      </Link>
+      <Link href={`/${locale}/marketplace`}>
+        <MenuIcon name="products" />
+        {ar ? "السوق" : "Marketplace"}
+      </Link>
       {ready && user?.role !== "SELLER" && (
         <Link href={`/${locale}/cart`}>
           <MenuIcon name="cart" />
