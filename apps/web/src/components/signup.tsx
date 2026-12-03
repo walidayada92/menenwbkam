@@ -24,20 +24,11 @@ export function Signup({ locale }: { locale: string }) {
         ),
       });
       const next = checkoutReturn(locale);
-      if (next) {
-        window.location.assign(
-          `/${locale}/account?next=${encodeURIComponent(next)}`,
-        );
-        return;
-      }
-      setMessage(
-        ar
-          ? "تم إنشاء حسابك. يمكنك تسجيل الدخول الآن."
-          : "Your account is ready. You can sign in now.",
+      window.location.replace(
+        `/${locale}/account${next ? `?next=${encodeURIComponent(next)}` : ""}`,
       );
     } catch (error) {
       setMessage((error as Error).message);
-    } finally {
       setBusy(false);
     }
   }
