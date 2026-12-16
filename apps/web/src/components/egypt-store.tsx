@@ -6,7 +6,6 @@ import { api, ApiError } from "@/lib/api";
 type Item = {
   id: string;
   title: string;
-  price: string;
   section?: string;
   image?: string;
   createdAt?: string;
@@ -45,10 +44,6 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
       active = false;
     };
   }, [orders, attempt]);
-  const money = new Intl.NumberFormat(ar ? "ar-EG" : "en-EG", {
-    style: "currency",
-    currency: "EGP",
-  });
   async function order(id: string) {
     if (locked.current) return;
     locked.current = true;
@@ -164,7 +159,6 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
               {item.image && <img src={item.image} alt="" loading="lazy" />}
               <small>{item.section}</small>
               <strong>{item.title}</strong>
-              <span>{money.format(Number(item.price))}</span>
               {item.createdAt && (
                 <time dateTime={item.createdAt}>
                   {new Intl.DateTimeFormat(locale + "-EG", {

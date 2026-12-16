@@ -755,7 +755,7 @@ model EgyptProduct {
   section    String
   title      String
   image      String?
-  price      Decimal @db.Decimal(14,2)
+  price      Decimal? @db.Decimal(14,2)
   source     Json
   deliveries EgyptDelivery[]
 
@@ -769,7 +769,7 @@ model EgyptDelivery {
   seller    User @relation(fields: [sellerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   product   EgyptProduct @relation(fields: [productId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   title     String
-  price     Decimal @db.Decimal(14,2)
+  price     Decimal? @db.Decimal(14,2)
   createdAt DateTime @default(now()) @db.Timestamptz(6)
 
   @@index([sellerId, createdAt], map: "EgyptDelivery_sellerId_createdAt_idx")
