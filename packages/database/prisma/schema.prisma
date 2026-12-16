@@ -184,6 +184,7 @@ enum UserRole {
 }
 
 model User {
+  egyptDeliveries EgyptDelivery[]
   id              String           @id @default(cuid())
   email           String           @unique
   name            String?
@@ -747,4 +748,29 @@ model NotificationDelivery {
   createdAt      DateTime            @default(now())
 
   @@unique([notificationId, channel])
+}
+
+model EgyptProduct {
+  id         String @id
+  section    String
+  title      String
+  image      String?
+  price      Decimal @db.Decimal(14,2)
+  source     Json
+  deliveries EgyptDelivery[]
+
+  @@index([section, title], map: "EgyptProduct_section_title_idx")
+}
+
+model EgyptDelivery {
+  id        String @id @db.Uuid
+  sellerId  String
+  productId String
+  seller    User @relation(fields: [sellerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  product   EgyptProduct @relation(fields: [productId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  title     String
+  price     Decimal @db.Decimal(14,2)
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([sellerId, createdAt], map: "EgyptDelivery_sellerId_createdAt_idx")
 }

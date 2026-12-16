@@ -1,4 +1,4 @@
-import createNextIntlPlugin from "next-intl/plugin";
+
 import type { NextConfig } from "next";
 import { loadEnvFile } from "node:process";
 import { resolve } from "node:path";
@@ -7,7 +7,7 @@ try {
 } catch (error) {
   if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
 }
-const withNextIntl = createNextIntlPlugin("./i18n/request.ts");
+
 if (process.env.VERCEL_ENV === "production") {
   if ((process.env.API_PROXY_SECRET?.length || 0) < 32)
     throw new Error(
@@ -52,4 +52,5 @@ const nextConfig: NextConfig = {
     ];
   },
 };
-export default withNextIntl(nextConfig);
+export default nextConfig;
+

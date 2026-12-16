@@ -1,0 +1,102 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0 auto;
+  background: #f6f7ef;
+  color: #17392d;
+  font:
+    16px/1.55 system-ui,
+    sans-serif;
+  max-width: 760px;
+}
+header,
+nav {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  background: #114f39;
+  color: white;
+  padding: 1rem 5%;
+}
+header strong {
+  font-size: 1.4rem;
+}
+header a {
+  margin-inline-start: auto;
+}
+a {
+  color: inherit;
+}
+main {
+  padding: 1rem 5% 7rem;
+}
+nav {
+  position: fixed;
+  bottom: 0;
+  width: 100%;
+  max-width: 760px;
+  justify-content: space-around;
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+nav a {
+  padding: 0.45rem;
+  font-weight: 650;
+}
+section.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(145px, 100%), 1fr));
+  gap: 0.7rem;
+}
+article,
+form {
+  background: white;
+  border: 1px solid #d9e3d6;
+  border-radius: 15px;
+  padding: 1rem;
+}
+article {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 0.45rem;
+  overflow-wrap: anywhere;
+}
+article img {
+  height: 96px;
+  width: 100%;
+  object-fit: contain;
+}
+article button {
+  margin-top: auto;
+}
+button,
+input,
+select {
+  font: inherit;
+  border-radius: 9px;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid #adc3b4;
+}
+button {
+  background: #165e43;
+  color: white;
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.55;
+}
+form,
+label {
+  display: grid;
+  gap: 0.6rem;
+}
+select {
+  max-width: 100%;
+}
+h1 {
+  line-height: 1.25;
+}
+time {
+  font-size: 0.85rem;
+}

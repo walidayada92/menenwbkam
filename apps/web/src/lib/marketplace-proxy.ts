@@ -51,25 +51,22 @@ export async function marketplaceProxy(
     response.cookies.set("mw_store", "", { path: "/", maxAge: 0 });
     return response;
   }
-  if (
-    ![
-      "auth",
-      "catalog",
-      "seller",
-      "admin",
-      "orders",
-      "operations",
-      "shopper",
-      "uploads",
-    ].includes(path[0])
-  )
+  if (!["auth", "egypt"].includes(path[0]))
     return NextResponse.json({ message: "Not found" }, { status: 404 });
   const headers = new Headers();
   const secret = process.env.API_PROXY_SECRET;
   if (secret) {
     headers.set("x-api-key", secret);
-    const address = request.headers.get("x-vercel-forwarded-for") || request.headers.get("x-forwarded-for") || "local";
-    headers.set("x-mw-client", createHmac("sha256", secret).update(address.split(",")[0].trim()).digest("hex"));
+    const address =
+      request.headers.get("x-vercel-forwarded-for") ||
+      request.headers.get("x-forwarded-for") ||
+      "local";
+    headers.set(
+      "x-mw-client",
+      createHmac("sha256", secret)
+        .update(address.split(",")[0].trim())
+        .digest("hex"),
+    );
   }
   const contentType = request.headers.get("content-type");
   if (contentType) headers.set("content-type", contentType);

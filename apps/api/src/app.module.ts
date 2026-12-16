@@ -1,27 +1,31 @@
-import { Module } from '@nestjs/common';
-import { ComparisonModule } from './comparison/comparison.module';
+import {
+  Controller,
+  Get,
+  Module,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import { AuthModule } from './auth/auth.module';
-import { UsersModule } from './users/users.module';
-import { SellerModule } from './seller/seller.module';
-import { MarketplaceModule } from './marketplace.module';
-import { BillingModule } from './billing/billing.module';
-import { OrdersModule } from './orders/orders.module';
-import { WorkspaceModule } from './workspace/workspace.module';
-import { ShoppingModule } from './shopping/shopping.module';
-import { ExternalSyncModule } from './external-sync/external-sync.module';
+import { EgyptController } from './egypt.controller';
+
+import { prisma } from '@menenwbkam/database';
+
+@Controller('health')
+class HealthController {
+  @Get('live') live() {
+    return { status: 'ok', service: 'egypt-delivery' };
+  }
+  @Get('ready') async ready() {
+    try {
+      await prisma.$queryRaw`SELECT 1`;
+      return { status: 'ok' };
+    } catch {
+      throw new ServiceUnavailableException('Database unavailable');
+    }
+  }
+}
 
 @Module({
-  imports: [
-    ComparisonModule,
-    AuthModule,
-    UsersModule,
-    SellerModule,
-    MarketplaceModule,
-    BillingModule,
-    OrdersModule,
-    WorkspaceModule,
-    ShoppingModule,
-    ExternalSyncModule,
-  ],
+  imports: [AuthModule],
+  controllers: [EgyptController, HealthController],
 })
 export class AppModule {}

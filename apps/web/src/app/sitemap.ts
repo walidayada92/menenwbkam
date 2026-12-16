@@ -2,7 +2,7 @@ import type { MetadataRoute } from "next";
 import { siteUrl } from "@/lib/site";
 export default function sitemap(): MetadataRoute.Sitemap {
   return ["ar", "en"].flatMap((locale) =>
-    ["", "/about", "/privacy", "/terms"].map((path) => ({
+    [""].map((path) => ({
       url: siteUrl().origin + "/" + locale + path,
       alternates: {
         languages: {
@@ -13,3 +13,4 @@ export default function sitemap(): MetadataRoute.Sitemap {
     })),
   );
 }
+
