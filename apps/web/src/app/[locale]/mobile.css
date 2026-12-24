@@ -3,8 +3,8 @@
 }
 body {
   margin: 0 auto;
-  background: #f6f7ef;
-  color: #17392d;
+  background: #faf8f4;
+  color: #221f20;
   font:
     16px/1.55 system-ui,
     sans-serif;
@@ -15,7 +15,7 @@ nav {
   display: flex;
   align-items: center;
   gap: 1rem;
-  background: #114f39;
+  background: #191919;
   color: white;
   padding: 1rem 5%;
 }
@@ -51,7 +51,7 @@ section.grid {
 article,
 form {
   background: white;
-  border: 1px solid #d9e3d6;
+  border: 1px solid #e6ded4;
   border-radius: 15px;
   padding: 1rem;
 }
@@ -76,10 +76,10 @@ select {
   font: inherit;
   border-radius: 9px;
   padding: 0.6rem 0.8rem;
-  border: 1px solid #adc3b4;
+  border: 1px solid #afa69a;
 }
 button {
-  background: #165e43;
+  background: #b31629;
   color: white;
   cursor: pointer;
 }
@@ -99,4 +99,17 @@ h1 {
 }
 time {
   font-size: 0.85rem;
+}
+
+header {
+  border-top: 5px solid #ce1126;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+header span {
+  color: #f7d480;
+  font-weight: 600;
+}
+article button {
+  width: 100%;
 }

@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 
 // Per-instance protection. Configure the hosting firewall for distributed limits.
-export function comparisonRateLimit(limit = 120, windowMs = 60000) {
+export function apiRateLimit(limit = 120, windowMs = 60000) {
   const clients = new Map<string, { count: number; until: number }>();
   return (request: Request, response: Response, next: NextFunction) => {
     if (request.path.startsWith('/health/')) return next();

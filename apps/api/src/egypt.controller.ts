@@ -23,11 +23,11 @@ class DeliveryRequest {
 @Roles('SELLER')
 export class EgyptController {
   @Get('products') products() {
-    return prisma.$queryRaw`SELECT id, section, title, image, price::text FROM "EgyptProduct" ORDER BY section, title, id`;
+    return prisma.$queryRaw`SELECT id, section, title, image FROM "EgyptProduct" ORDER BY section, title, id`;
   }
 
   @Get('deliveries') deliveries(@Req() req: AuthRequest) {
-    return prisma.$queryRaw`SELECT id, title, price::text, "createdAt" FROM "EgyptDelivery"
+    return prisma.$queryRaw`SELECT id, title, "createdAt" FROM "EgyptDelivery"
       WHERE "sellerId" = ${req.user.sub} ORDER BY "createdAt" DESC, id`;
   }
 

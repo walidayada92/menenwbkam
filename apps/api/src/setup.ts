@@ -1,9 +1,9 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
-import { comparisonRateLimit } from './comparison/rate-limit';
-import { proxyAccess } from './comparison/proxy-access';
+import { apiRateLimit } from './http/rate-limit';
+import { proxyAccess } from './http/proxy-access';
 export function configureApp(app: INestApplication) {
   app.use(proxyAccess);
-  app.use(comparisonRateLimit());
+  app.use(apiRateLimit());
   app.use(
     (
       _request: unknown,
