@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Shell } from "@/components/shell";
+import "leaflet/dist/leaflet.css";
 import "./mobile.css";
 export const metadata: Metadata = {
   title: "منين وبكام | مصر",

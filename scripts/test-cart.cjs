@@ -13,13 +13,20 @@ const c=new Client({connectionString:url.href});
 await c.connect();
 try{
 await c.query(`CREATE TYPE "UserRole" AS ENUM ('ADMIN','SELLER'); CREATE TABLE "User"(id text primary key)`);
-for(const migration of ["20261216000000_egypt_delivery","20261216010000_optional_catalog_prices","20261224000000_egypt_cart","20261224010000_egypt_roles"]){
+for(const migration of ["20261216000000_egypt_delivery","20261216010000_optional_catalog_prices","20261224000000_egypt_cart","20261224010000_egypt_roles","20261224020000_egypt_addresses"]){
 await c.query(readFileSync("packages/database/prisma/migrations/"+migration+"/migration.sql","utf8"));
 }
 await c.query(`INSERT INTO "User" VALUES ('a'),('b');
 INSERT INTO "EgyptProduct"(id,title,section,source) VALUES ('1','Bread','Food','{}'),('2','Milk','Food','{}')`);
 const api=new EgyptController(),req={user:{sub:"a"}};
-const order={id:randomUUID(),customerPhone:"01000000000",location:"Test address",items:[{productId:"1",quantity:3},{productId:"2",quantity:1}]};
+const address={customerPhone:"01000000000",location:"Test address",mapPin:"30.044400,31.235700"};
+const saved=await api.saveAddress(req,address);
+assert.equal((await api.saveAddress(req,address)).id,saved.id);
+assert.equal((await api.addresses(req)).length,1);
+const other={user:{sub:"b"}};
+assert.deepEqual(await api.addresses(other),[]);
+await assert.rejects(api.removeAddress(other,saved.id),e=>e.status===404);
+const order={id:randomUUID(),...address,items:[{productId:"1",quantity:3},{productId:"2",quantity:1}]};
 await Promise.all([api.checkout(req,order),api.checkout(req,order)]);
 await assert.rejects(api.checkout(req,{...order,items:order.items.slice(0,1)}),e=>e.status===409);
 await assert.rejects(api.checkout(req,{...order,id:randomUUID(),items:[...order.items,{productId:"missing",quantity:1}]}),e=>e.status===404);
@@ -27,6 +34,10 @@ await c.query('UPDATE "EgyptProduct" SET enabled=false');
 assert.deepEqual(await api.products(),[]);
 await assert.rejects(api.checkout(req,{...order,id:randomUUID()}),e=>e.status===404);
 const driver=await api.deliveries({user:{sub:"driver",role:"DELIVERY"}});
+await api.removeAddress(req,saved.id);
+assert.deepEqual(await api.addresses(req),[]);
+assert.equal((await api.deliveries(req))[0].mapPin,address.mapPin);
+assert.equal(driver[0].mapPin,address.mapPin);
 assert.equal(driver.length,1);
 assert.equal(driver[0].customerPhone,order.customerPhone);
 assert.equal(driver[0].location,order.location);

@@ -27,6 +27,7 @@ enum UserRole {
 }
 
 model User {
+  egyptAddresses EgyptAddress[]
   egyptDeliveries EgyptDelivery[]
   id              String           @id @default(cuid())
   email           String           @unique
@@ -607,7 +608,19 @@ model EgyptProduct {
   @@index([section, title], map: "EgyptProduct_section_title_idx")
 }
 
+model EgyptAddress {
+  id            String @id @default(uuid()) @db.Uuid
+  sellerId      String
+  seller        User @relation(fields:[sellerId], references:[id], onDelete:Cascade)
+  customerPhone String
+  location      String
+  mapPin        String @default("")
+  createdAt     DateTime @default(now()) @db.Timestamptz(6)
+  @@unique([sellerId, customerPhone, location, mapPin])
+}
+
 model EgyptDelivery {
+  mapPin String?
   customerPhone String?
   location String?
   orderId String? @db.Uuid

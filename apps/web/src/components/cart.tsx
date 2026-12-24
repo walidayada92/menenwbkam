@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { AddressPicker, type Destination } from "./address-picker";
 import { api } from "@/lib/api";
 import { Market, type Item } from "./market";
 
@@ -69,8 +70,8 @@ export function Shopping({
     return { id: "", counts: {} };
   });
   const [busy, setBusy] = useState(false);
-  const [phone, setPhone] = useState("");
-  const [location, setLocation] = useState("");
+  const [address, setAddress] = useState<Destination>();
+  const [picking, setPicking] = useState(false);
   const [error, setError] = useState("");
   const locked = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -95,24 +96,10 @@ export function Shopping({
   const cart = { ar, busy, counts, change };
   async function proceed() {
     if (locked.current || !total) return;
-    const customerPhone = phone
-      .replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 1632))
-      .replace(/[\s()-]/g, "")
-      .replace(/^(?:\+20|0020|20|0)?(1[0125]\d{8})$/, "0$1");
-    if (!/^01[0125]\d{8}$/.test(customerPhone))
-      return setError(
-        t(
-          "أدخل رقم موبايل مصري صحيح.",
-          "Enter a valid Egyptian mobile number.",
-        ),
-      );
-    if (location.trim().length < 3)
-      return setError(
-        t(
-          "أدخل عنوان التوصيل أو رابط الخريطة.",
-          "Enter a delivery address or map link.",
-        ),
-      );
+    if (!address) {
+      setPicking(true);
+      return;
+    }
     locked.current = true;
     setBusy(true);
     setError("");
@@ -121,8 +108,7 @@ export function Shopping({
         method: "POST",
         body: JSON.stringify({
           id: basket.id,
-          customerPhone,
-          location: location.trim(),
+          ...address,
           items: lines.map((item) => ({
             productId: item.id,
             quantity: counts[item.id],
@@ -210,40 +196,32 @@ export function Shopping({
             </div>
           ))}
           {total > 0 && (
-            <fieldset className="destination" disabled={busy}>
-              <legend>{t("بيانات التوصيل", "Delivery details")}</legend>
-              <label>
-                {t("رقم موبايل العميل", "Customer mobile number")}
-                <input
-                  dir="ltr"
-                  required
-                  type="tel"
-                  autoComplete="off"
-                  placeholder="01XXXXXXXXX"
-                  value={phone}
-                  maxLength={24}
-                  onChange={(e) => setPhone(e.target.value)}
-                />
-              </label>
-              <label>
-                {t(
-                  "عنوان العميل أو رابط الخريطة",
-                  "Customer address or map link",
-                )}
-                <textarea
-                  dir="auto"
-                  required
-                  rows={2}
-                  maxLength={500}
-                  placeholder={t(
-                    "المنطقة، الشارع، رقم المبنى والشقة",
-                    "Area, street, building and apartment",
+            <button
+              className="address-summary"
+              aria-haspopup="dialog"
+              disabled={busy}
+              onClick={() => setPicking(true)}
+            >
+              <strong>{t("عنوان التوصيل", "Delivery address")}</strong>
+              {address ? (
+                <>
+                  <bdi dir="ltr">{address.customerPhone}</bdi>
+                  <span dir="auto">{address.location}</span>
+                  <small>
+                    {address.mapPin
+                      ? t("تم تحديد الموقع · تغيير", "Pin selected · Change")
+                      : t("تغيير العنوان", "Change address")}
+                  </small>
+                </>
+              ) : (
+                <span>
+                  {t(
+                    "＋ أضف عنوانًا أو اختر عنوانًا محفوظًا",
+                    "+ Add or select a saved address",
                   )}
-                  value={location}
-                  onChange={(e) => setLocation(e.target.value)}
-                />
-              </label>
-            </fieldset>
+                </span>
+              )}
+            </button>
           )}
         </div>
         <div className="cart-foot">
@@ -252,7 +230,9 @@ export function Shopping({
             <button disabled={busy} className="proceed" onClick={proceed}>
               {busy
                 ? t("جارٍ الإرسال…", "Submitting…")
-                : t("متابعة وإرسال الطلب", "Proceed & place order")}
+                : !address
+                  ? t("متابعة إلى العنوان", "Continue to address")
+                  : t("متابعة وإرسال الطلب", "Proceed & place order")}
             </button>
           )}
           <button disabled={busy} onClick={() => dialog.current?.close()}>
@@ -260,6 +240,18 @@ export function Shopping({
           </button>
         </div>
       </dialog>
+      {picking && (
+        <AddressPicker
+          ar={ar}
+          current={address}
+          close={() => setPicking(false)}
+          choose={(value) => {
+            setAddress(value);
+            setPicking(false);
+            setError("");
+          }}
+        />
+      )}
     </div>
   );
 }

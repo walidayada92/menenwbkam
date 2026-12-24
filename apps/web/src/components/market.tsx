@@ -9,6 +9,7 @@ export type Item = {
   section?: string;
   customerPhone?: string;
   location?: string;
+  mapPin?: string;
   image?: string;
   createdAt?: string;
   lines?: { title: string; alternate?: string; quantity: number }[];

@@ -182,7 +182,23 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
                     {item.customerPhone}
                   </a>
                 )}
-                {item.location ? (
+                {item.mapPin ? (
+                  <>
+                    {item.location !== item.mapPin && (
+                      <span dir="auto">{item.location}</span>
+                    )}
+                    <a
+                      href={
+                        "https://www.google.com/maps/search/?api=1&query=" +
+                        encodeURIComponent(item.mapPin)
+                      }
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {t("فتح الموقع على الخريطة", "Open pin in Maps")}
+                    </a>
+                  </>
+                ) : item.location ? (
                   <a
                     href={
                       /^https:\/\/(?:maps\.app\.goo\.gl\/|(?:www\.)?google\.com\/maps\/|maps\.google\.com\/|goo\.gl\/maps\/)/i.test(

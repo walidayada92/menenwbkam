@@ -797,3 +797,131 @@ main:has(.staff-view, .signin) + nav {
     max-width: 100%;
   }
 }
+.address-picker[open] {
+  max-height: 93dvh;
+  overflow: hidden;
+}
+.address-picker .cart-head,
+.address-picker .cart-foot {
+  flex-shrink: 0;
+}
+.address-picker .cart-head {
+  padding-block: 8px;
+}
+.address-body,
+.pin-editor,
+.address-summary,
+.pick-address {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.address-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 18px 20px 24px;
+}
+.address-body p,
+.address-body small {
+  margin: 0;
+  line-height: 1.5;
+}
+.address-body input:not([type="checkbox"]),
+.address-body textarea {
+  border: 1px solid #bed2c9;
+  border-radius: 12px;
+  padding: 11px 13px;
+  font: inherit;
+  color: inherit;
+  width: 100%;
+  background: white;
+  font-size: 16px;
+  min-width: 0;
+}
+.address-body textarea {
+  resize: vertical;
+}
+.address-summary,
+.address-row {
+  border: 1px solid #bddbd0;
+  border-radius: 16px;
+  padding: 15px;
+  background: #f4fbf7;
+  color: var(--green);
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.address-summary {
+  margin: 18px 0 6px;
+  gap: 5px;
+  width: 100%;
+}
+.address-summary span,
+.pick-address span {
+  font-weight: 500;
+}
+.address-summary small,
+.pick-address small {
+  color: #03604b;
+}
+.pick-address {
+  width: 100%;
+  gap: 4px;
+  text-align: start;
+}
+.address-row .remove-item {
+  font-size: 0.83rem;
+  padding: 5px 0 0;
+}
+.choose-map,
+.gps {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--mint);
+  color: var(--green);
+  min-height: 46px;
+  gap: 9px;
+  border-radius: 12px;
+}
+.map-window {
+  position: relative;
+  isolation: isolate;
+  height: clamp(205px, 38dvh, 380px);
+  border-radius: 16px;
+  overflow: hidden;
+}
+.tile-map {
+  height: 100%;
+  width: 100%;
+  background: #e0eee9;
+}
+.map-window .pin {
+  position: absolute;
+  pointer-events: none;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -100%);
+  width: 36px;
+  height: 46px;
+  z-index: 900;
+  filter: drop-shadow(0 3px 3px #0004);
+}
+.tile-map .leaflet-control-attribution {
+  font-size: 11px;
+}
+.pin-editor bdi {
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.address-body .toggle {
+  display: flex;
+  flex-wrap: nowrap;
+}
+.address-body .toggle input {
+  flex-shrink: 0;
+}
+.address-picker .cart-foot {
+  padding-block: 12px calc(12px + env(safe-area-inset-bottom));
+}
