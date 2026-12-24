@@ -1,26 +1,28 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { Shopping } from "./cart";
 import { api, ApiError } from "@/lib/api";
 
-import { Market, Welcome, type Item } from "./market";
+import { Welcome, type Item } from "./market";
 export function Store({ locale, orders }: { locale: string; orders: boolean }) {
   const ar = locale === "ar";
   const t = (arabic: string, english: string) => (ar ? arabic : english);
-  const router = useRouter();
+  const [seller, setSeller] = useState("");
   const [items, setItems] = useState<Item[]>([]);
   const [phase, setPhase] = useState("loading");
   const [attempt, retry] = useState(0);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const pending = useRef(new Map<string, string>());
-  const locked = useRef(false);
   useEffect(() => {
     let active = true;
     setPhase("loading");
-    api<Item[]>("egypt/" + (orders ? "deliveries" : "products"))
-      .then((data) => {
+    Promise.all([
+      api<Item[]>("egypt/" + (orders ? "deliveries" : "products")),
+      orders ? null : api<{ id: string }>("auth/me"),
+    ])
+      .then(([data, user]) => {
         if (active) {
+          if (user) setSeller(user.id);
           setItems(data);
           setPhase("ready");
         }
@@ -37,30 +39,6 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
       active = false;
     };
   }, [orders, attempt]);
-  async function order(id: string) {
-    if (locked.current) return;
-    locked.current = true;
-    setBusy(true);
-    setError("");
-    try {
-      const key = pending.current.get(id) || crypto.randomUUID();
-      pending.current.set(id, key);
-      await api("egypt/deliveries", {
-        method: "POST",
-        body: JSON.stringify({ id: key, productId: id }),
-      });
-      router.push("/" + locale + "/delivery-orders");
-    } catch {
-      setError(
-        t(
-          "تعذر تأكيد الطلب. حاول مرة أخرى.",
-          "Could not confirm the order. Please retry.",
-        ),
-      );
-      locked.current = false;
-      setBusy(false);
-    }
-  }
   if (phase === "login")
     return (
       <div className="signin">
@@ -143,13 +121,20 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
         </p>
       )}
       {!orders && items.length > 0 && (
-        <Market items={items} ar={ar} busy={busy} order={order} />
+        <Shopping key={seller} seller={seller} items={items} ar={ar} />
       )}
       {orders && (
         <section className="orders">
           {items.map((item) => (
             <article key={item.id}>
-              <strong dir="auto">{item.title}</strong>
+              {(item.lines ?? [{ title: item.title, quantity: 1 }]).map(
+                (line, i) => (
+                  <div className="history-line" key={i}>
+                    <strong dir="auto">{line.title}</strong>
+                    <bdi dir="ltr">? {line.quantity}</bdi>
+                  </div>
+                ),
+              )}
               {item.createdAt && (
                 <time dateTime={item.createdAt}>
                   {new Intl.DateTimeFormat(locale + "-EG", {

@@ -8,10 +8,39 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
-import { IsString, IsUUID, MaxLength } from 'class-validator';
+import {
+  ArrayNotEmpty,
+  ArrayUnique,
+  IsArray,
+  IsInt,
+  IsString,
+  IsUUID,
+  MaxLength,
+  Min,
+  Max,
+  ValidateNested,
+  IsObject,
+} from 'class-validator';
+import { Type } from 'class-transformer';
 import { prisma } from '@menenwbkam/database';
 import { AuthRequest, RolesGuard } from './auth/roles.guard';
 import { Roles } from './auth/roles.decorator';
+
+class CartLine {
+  @IsString() @MaxLength(255) productId!: string;
+  @IsInt() @Min(1) @Max(2147483647) quantity!: number;
+}
+
+class Checkout {
+  @IsUUID() id!: string;
+  @IsArray()
+  @ArrayNotEmpty()
+  @IsObject({ each: true })
+  @ArrayUnique((line: CartLine) => line?.productId)
+  @ValidateNested({ each: true })
+  @Type(() => CartLine)
+  items!: CartLine[];
+}
 
 class DeliveryRequest {
   @IsUUID() id!: string;
@@ -27,8 +56,42 @@ export class EgyptController {
   }
 
   @Get('deliveries') deliveries(@Req() req: AuthRequest) {
-    return prisma.$queryRaw`SELECT id, title, "createdAt" FROM "EgyptDelivery"
-      WHERE "sellerId" = ${req.user.sub} ORDER BY "createdAt" DESC, id`;
+    return prisma.$queryRaw`SELECT coalesce("orderId",id) AS id, min(title) AS title, min("createdAt") AS "createdAt",
+      jsonb_agg(jsonb_build_object('title',title,'quantity',quantity) ORDER BY title,"productId") AS lines
+      FROM "EgyptDelivery" WHERE "sellerId" = ${req.user.sub}
+      GROUP BY coalesce("orderId",id) ORDER BY min("createdAt") DESC, coalesce("orderId",id)`;
+  }
+
+  @Post('checkout') checkout(@Req() req: AuthRequest, @Body() body: Checkout) {
+    const seller = req.user.sub;
+    return prisma.$transaction(async (tx) => {
+      // Serialize retries of the same checkout, including requests from a refreshed tab.
+      await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${seller + body.id.toLowerCase()}, 0))`;
+      const saved = await tx.$queryRaw<
+        CartLine[]
+      >`SELECT "productId", quantity FROM "EgyptDelivery"
+        WHERE "sellerId"=${seller} AND "orderId"=${body.id}::uuid`;
+      if (saved.length) {
+        const quantities = new Map(
+          saved.map((row) => [row.productId, row.quantity]),
+        );
+        if (
+          saved.length !== body.items.length ||
+          body.items.some(
+            (row) => quantities.get(row.productId) !== row.quantity,
+          )
+        )
+          throw new ConflictException();
+      } else {
+        const count =
+          await tx.$executeRaw`INSERT INTO "EgyptDelivery" (id,"orderId","sellerId","productId",title,quantity)
+          SELECT gen_random_uuid(), ${body.id}::uuid, ${seller}, p.id, p.title, line.quantity
+          FROM jsonb_to_recordset(${JSON.stringify(body.items)}::jsonb) AS line("productId" text,quantity integer)
+          JOIN "EgyptProduct" p ON p.id=line."productId"`;
+        if (count !== body.items.length) throw new NotFoundException();
+      }
+      return { id: body.id };
+    });
   }
 
   @Post('deliveries') async order(

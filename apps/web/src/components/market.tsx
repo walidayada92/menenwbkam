@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
+import { Quantity, type Controls } from "./cart";
 import { departments, groupOf, illustration, normalize } from "./departments";
 export type Item = {
   id: string;
@@ -7,6 +8,7 @@ export type Item = {
   section?: string;
   image?: string;
   createdAt?: string;
+  lines?: { title: string; quantity: number }[];
   alternate?: string;
   barcode?: string;
 };
@@ -41,13 +43,11 @@ export function Welcome({
 export function Market({
   items,
   ar,
-  busy,
-  order,
+  cart,
 }: {
   items: Item[];
   ar: boolean;
-  busy: boolean;
-  order: (id: string) => void;
+  cart: Controls;
 }) {
   const [dept, setDept] = useState("");
   const [category, setCategory] = useState("");
@@ -114,15 +114,7 @@ export function Market({
         </div>
         <small dir="auto">{item.section}</small>
         <strong dir="auto">{(!ar && item.alternate) || item.title}</strong>
-        <button
-          className="order"
-          disabled={busy}
-          onClick={() => order(item.id)}
-          aria-label={t("اطلب ", "Order ") + item.title}
-        >
-          {t("اطلب", "Order")}
-          <span aria-hidden="true">＋</span>
-        </button>
+        <Quantity item={item} cart={cart} />
       </article>
     );
   }
