@@ -31,3 +31,9 @@ export class UserProfileDto {
   @Matches(/^\+?[0-9]{8,15}$/)
   phone!: string;
 }
+
+export class DeliveryAccount {
+  @IsEmail() @MaxLength(254) email!: string;
+  @IsString() @MinLength(10) @IsByteLength(10, 72) password!: string;
+  @IsString() @MinLength(2) @MaxLength(100) name!: string;
+}

@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { CatalogAdmin, type Product } from "./catalog-admin";
 import { Shopping } from "./cart";
 import { api, ApiError } from "@/lib/api";
 
@@ -8,6 +9,7 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
   const ar = locale === "ar";
   const t = (arabic: string, english: string) => (ar ? arabic : english);
   const [seller, setSeller] = useState("");
+  const [role, setRole] = useState("");
   const [items, setItems] = useState<Item[]>([]);
   const [phase, setPhase] = useState("loading");
   const [attempt, retry] = useState(0);
@@ -16,13 +18,24 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
   useEffect(() => {
     let active = true;
     setPhase("loading");
-    Promise.all([
-      api<Item[]>("egypt/" + (orders ? "deliveries" : "products")),
-      orders ? null : api<{ id: string }>("auth/me"),
-    ])
-      .then(([data, user]) => {
+    api<{ id: string; role: string }>("auth/me")
+      .then(async (user) => {
+        if (!active) return;
+        if (!["SELLER", "ADMIN", "DELIVERY"].includes(user.role)) {
+          setPhase("login");
+          setError(ar ? "هذا الحساب غير مدعوم." : "Unsupported account.");
+          return;
+        }
+        setRole(user.role);
+        setSeller(user.id);
+        const route =
+          user.role === "ADMIN"
+            ? "admin/products"
+            : user.role === "DELIVERY" || orders
+              ? "deliveries"
+              : "products";
+        const data = await api<Item[]>("egypt/" + route);
         if (active) {
-          if (user) setSeller(user.id);
           setItems(data);
           setPhase("ready");
         }
@@ -38,7 +51,7 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
     return () => {
       active = false;
     };
-  }, [orders, attempt]);
+  }, [orders, attempt, ar]);
   if (phase === "login")
     return (
       <div className="signin">
@@ -57,8 +70,9 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
                   body: JSON.stringify(Object.fromEntries(data)),
                 },
               );
-              if (user.role === "SELLER") retry((n) => n + 1);
-              else setError(t("استخدم حساب تاجر.", "Use a seller account."));
+              if (["SELLER", "ADMIN", "DELIVERY"].includes(user.role))
+                retry((n) => n + 1);
+              else setError(t("هذا الحساب غير مدعوم.", "Unsupported account."));
             } catch {
               setError(t("تعذر تسجيل الدخول.", "Sign-in failed."));
             } finally {
@@ -66,7 +80,7 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
             }
           }}
         >
-          <h1>{t("دخول التاجر", "Seller sign-in")}</h1>
+          <h1>{t("تسجيل الدخول", "Sign in")}</h1>
           <label>
             {t("البريد الإلكتروني", "Email")}
             <input name="email" type="email" autoComplete="username" required />
@@ -85,11 +99,40 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
         </form>
       </div>
     );
+  const history = role === "DELIVERY" || (role === "SELLER" && orders);
+  const admin = role === "ADMIN";
   return (
-    <>
-      {(orders || phase !== "ready" || !items.length) && (
+    <div className={role === "SELLER" ? "seller-view" : "staff-view"}>
+      {role && (
+        <div className="session">
+          <strong>
+            {admin
+              ? t("المدير", "Admin")
+              : role === "DELIVERY"
+                ? t("مندوب التوصيل", "Delivery")
+                : t("التاجر", "Seller")}
+          </strong>
+          <button
+            onClick={async () => {
+              try {
+                await api("session", { method: "DELETE" });
+                sessionStorage.removeItem("egypt-basket:" + seller);
+                window.location.replace("/" + locale);
+              } catch {
+                setError(t("تعذر تسجيل الخروج", "Sign-out failed"));
+              }
+            }}
+          >
+            {t("تسجيل الخروج", "Sign out")}
+          </button>
+        </div>
+      )}
+      {admin && phase === "ready" && (
+        <CatalogAdmin initial={items as Product[]} ar={ar} />
+      )}
+      {!admin && (history || phase !== "ready" || !items.length) && (
         <h1>
-          {orders
+          {history
             ? t("طلبات التوصيل", "Delivery orders")
             : t("منتجات البقالة", "Grocery products")}
         </h1>
@@ -105,9 +148,14 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
           </button>
         </p>
       )}
-      {phase === "ready" && !items.length && (
+      {history && phase === "ready" && (
+        <button className="back" onClick={() => retry((n) => n + 1)}>
+          {t("تحديث الطلبات", "Refresh orders")}
+        </button>
+      )}
+      {!admin && phase === "ready" && !items.length && (
         <p>
-          {orders
+          {history
             ? t("لا توجد طلبات توصيل بعد.", "No delivery orders yet.")
             : t(
                 "لا توجد منتجات في الكتالوج بعد.",
@@ -120,13 +168,45 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
           {error}
         </p>
       )}
-      {!orders && items.length > 0 && (
+      {role === "SELLER" && !orders && items.length > 0 && (
         <Shopping key={seller} seller={seller} items={items} ar={ar} />
       )}
-      {orders && (
+      {history && (
         <section className="orders">
           {items.map((item) => (
             <article key={item.id}>
+              <div className="contact">
+                <bdi>#{item.id.slice(0, 8)}</bdi>
+                {item.customerPhone && (
+                  <a href={"tel:" + item.customerPhone} dir="ltr">
+                    {item.customerPhone}
+                  </a>
+                )}
+                {item.location ? (
+                  <a
+                    href={
+                      /^https:\/\/(?:maps\.app\.goo\.gl\/|(?:www\.)?google\.com\/maps\/|maps\.google\.com\/|goo\.gl\/maps\/)/i.test(
+                        item.location,
+                      )
+                        ? item.location
+                        : "https://www.google.com/maps/search/?api=1&query=" +
+                          encodeURIComponent(item.location)
+                    }
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    dir="auto"
+                  >
+                    {item.location}
+                  </a>
+                ) : (
+                  <small>
+                    {t(
+                      "طلب سابق بدون بيانات التوصيل",
+                      "Older order without delivery details",
+                    )}
+                  </small>
+                )}
+              </div>
               {(item.lines ?? [{ title: item.title, quantity: 1 }]).map(
                 (line, i) => (
                   <div className="history-line" key={i}>
@@ -150,6 +230,6 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
           ))}
         </section>
       )}
-    </>
+    </div>
   );
 }

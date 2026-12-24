@@ -69,6 +69,8 @@ export function Shopping({
     return { id: "", counts: {} };
   });
   const [busy, setBusy] = useState(false);
+  const [phone, setPhone] = useState("");
+  const [location, setLocation] = useState("");
   const [error, setError] = useState("");
   const locked = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -93,6 +95,24 @@ export function Shopping({
   const cart = { ar, busy, counts, change };
   async function proceed() {
     if (locked.current || !total) return;
+    const customerPhone = phone
+      .replace(/[٠-٩]/g, (c) => String(c.charCodeAt(0) - 1632))
+      .replace(/[\s()-]/g, "")
+      .replace(/^(?:\+20|0020|20|0)?(1[0125]\d{8})$/, "0$1");
+    if (!/^01[0125]\d{8}$/.test(customerPhone))
+      return setError(
+        t(
+          "أدخل رقم موبايل مصري صحيح.",
+          "Enter a valid Egyptian mobile number.",
+        ),
+      );
+    if (location.trim().length < 3)
+      return setError(
+        t(
+          "أدخل عنوان التوصيل أو رابط الخريطة.",
+          "Enter a delivery address or map link.",
+        ),
+      );
     locked.current = true;
     setBusy(true);
     setError("");
@@ -101,6 +121,8 @@ export function Shopping({
         method: "POST",
         body: JSON.stringify({
           id: basket.id,
+          customerPhone,
+          location: location.trim(),
           items: lines.map((item) => ({
             productId: item.id,
             quantity: counts[item.id],
@@ -187,6 +209,42 @@ export function Shopping({
               <Quantity item={item} cart={cart} />
             </div>
           ))}
+          {total > 0 && (
+            <fieldset className="destination" disabled={busy}>
+              <legend>{t("بيانات التوصيل", "Delivery details")}</legend>
+              <label>
+                {t("رقم موبايل العميل", "Customer mobile number")}
+                <input
+                  dir="ltr"
+                  required
+                  type="tel"
+                  autoComplete="off"
+                  placeholder="01XXXXXXXXX"
+                  value={phone}
+                  maxLength={24}
+                  onChange={(e) => setPhone(e.target.value)}
+                />
+              </label>
+              <label>
+                {t(
+                  "عنوان العميل أو رابط الخريطة",
+                  "Customer address or map link",
+                )}
+                <textarea
+                  dir="auto"
+                  required
+                  rows={2}
+                  maxLength={500}
+                  placeholder={t(
+                    "المنطقة، الشارع، رقم المبنى والشقة",
+                    "Area, street, building and apartment",
+                  )}
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
+                />
+              </label>
+            </fieldset>
+          )}
         </div>
         <div className="cart-foot">
           {error && <p role="alert">{error}</p>}

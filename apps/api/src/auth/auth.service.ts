@@ -1,3 +1,4 @@
+import { DeliveryAccount } from './auth.dto';
 import {
   ConflictException,
   Injectable,
@@ -29,6 +30,24 @@ export class AuthService {
       if ((error as { code?: string }).code === 'P2002')
         throw new ConflictException('Email already registered');
       throw error;
+    }
+  }
+  async createDelivery(data: DeliveryAccount) {
+    const passwordHash = await bcrypt.hash(data.password, 12);
+    try {
+      return await prisma.user.create({
+        data: {
+          email: data.email.trim().toLowerCase(),
+          name: data.name.trim(),
+          passwordHash,
+          role: 'DELIVERY',
+        },
+        select: { id: true, role: true },
+      });
+    } catch (e) {
+      if ((e as { code?: string }).code === 'P2002')
+        throw new ConflictException('Email already registered');
+      throw e;
     }
   }
   async login(email: string, password: string) {

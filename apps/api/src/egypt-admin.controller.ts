@@ -1,0 +1,80 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  Post,
+  UseGuards,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  IsBoolean,
+  IsString,
+  Matches,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
+import { Transform } from 'class-transformer';
+import { randomUUID } from 'node:crypto';
+import { prisma } from '@menenwbkam/database';
+import { RolesGuard } from './auth/roles.guard';
+import { Roles } from './auth/roles.decorator';
+
+const trim = () =>
+  Transform(({ value }) => (typeof value === 'string' ? value.trim() : value));
+class Visibility {
+  @IsBoolean() enabled!: boolean;
+}
+class NewProduct extends Visibility {
+  @trim() @IsString() @Matches(/[ء-ي]/) @MaxLength(200) title!: string;
+  @trim() @IsString() @Matches(/[A-Za-z]/) @MaxLength(200) alternate!: string;
+  @trim() @IsString() @MinLength(1) @MaxLength(180) section!: string;
+  @trim() @IsString() @MaxLength(50) barcode!: string;
+}
+
+@Controller('egypt/admin/products')
+@UseGuards(RolesGuard)
+@Roles('ADMIN')
+export class EgyptAdminController {
+  @Get() list() {
+    return prisma.$queryRaw`SELECT id,section,title,enabled,source->>'altname' AS alternate,source->>'barcode' AS barcode FROM "EgyptProduct" WHERE "deletedAt" IS NULL ORDER BY section,title,id`;
+  }
+  @Post() async create(@Body() data: NewProduct) {
+    const id = randomUUID();
+    await prisma.egyptProduct.create({
+      data: {
+        id,
+        title: data.title,
+        section: data.section,
+        enabled: data.enabled,
+        source: {
+          name: data.title,
+          altname: data.alternate,
+          barcode: data.barcode,
+        },
+      },
+    });
+    return { id, ...data };
+  }
+  @Post(':id/visibility') async visibility(
+    @Param('id') id: string,
+    @Body() data: Visibility,
+  ) {
+    const result = await prisma.egyptProduct.updateMany({
+      where: { id, deletedAt: null },
+      data: { enabled: data.enabled },
+    });
+    if (!result.count) throw new NotFoundException();
+    return { id, enabled: data.enabled };
+  }
+  @Delete(':id') async remove(@Param('id') id: string) {
+    // Keep the row for delivery history and prevent it from being re-enabled.
+    const result = await prisma.egyptProduct.updateMany({
+      where: { id, deletedAt: null },
+      data: { deletedAt: new Date(), enabled: false },
+    });
+    if (!result.count) throw new NotFoundException();
+    return { id };
+  }
+}

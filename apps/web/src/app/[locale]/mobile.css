@@ -632,3 +632,168 @@ dialog::backdrop {
     border-radius: 22px 22px 0 0;
   }
 }
+main:has(.staff-view, .signin) + nav {
+  display: none;
+}
+.session,
+.admin-row,
+.actions,
+.contact,
+.tools,
+.toggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.session,
+.admin-row {
+  justify-content: space-between;
+}
+.session {
+  margin-bottom: 15px;
+  color: var(--green);
+}
+.session button,
+.cancel {
+  color: var(--green);
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 8px 14px;
+}
+.session strong,
+.admin-row span {
+  padding: 5px 11px;
+  background: var(--mint);
+  border-radius: 18px;
+  font-size: 0.9rem;
+}
+.admin-row {
+  border-bottom: 1px solid var(--line);
+  padding: 14px 8px;
+  overflow-wrap: anywhere;
+}
+.admin-row small {
+  display: block;
+  margin-top: 4px;
+}
+.admin-row > div:first-child {
+  flex: 1;
+  min-width: min(240px, 100%);
+}
+.actions button {
+  border-radius: 11px;
+  color: white;
+  background: var(--green);
+  padding: 10px 16px;
+}
+.admin-row button,
+.admin > .actions button + button {
+  color: var(--green);
+  background: var(--mint);
+}
+.admin .danger {
+  background: #fff1ed;
+  color: #a12420;
+}
+.dimmed {
+  background: #f8f9f9;
+}
+.dimmed > div:first-child {
+  opacity: 0.54;
+}
+.dimmed span {
+  background: #e8ebea;
+  color: var(--muted);
+}
+.tools {
+  margin: 20px 0;
+}
+.tools input,
+.tools select,
+.admin select,
+.destination input,
+.destination textarea {
+  font: inherit;
+  color: inherit;
+  padding: 11px;
+  border: 1px solid #b9cec4;
+  border-radius: 12px;
+  background: white;
+  width: 100%;
+  min-width: 0;
+}
+.tools > * {
+  flex: 1 1 145px;
+}
+.tools input {
+  flex-grow: 2;
+}
+.admin form {
+  overflow-y: auto;
+  padding: 22px;
+  gap: 12px;
+}
+.admin dialog {
+  overscroll-behavior: contain;
+}
+.toggle input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--green);
+}
+.destination {
+  display: grid;
+  gap: 14px;
+  border: none;
+  margin: 18px 0;
+  padding: 0;
+  min-width: 0;
+}
+.destination legend {
+  font-weight: 800;
+  padding: 0 0 12px;
+}
+.destination textarea {
+  resize: vertical;
+}
+.destination label {
+  gap: 6px;
+}
+.contact {
+  margin-bottom: 12px;
+  overflow-wrap: anywhere;
+}
+.contact a {
+  color: #065a45;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.contact bdi {
+  font-size: 0.88rem;
+  color: var(--muted);
+}
+.orders article {
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  margin-top: 14px;
+}
+@media (max-width: 550px) {
+  .admin-row .actions {
+    gap: 7px;
+    width: 100%;
+    justify-content: space-between;
+  }
+  .admin .actions button {
+    font-size: 0.9rem;
+    padding: 10px;
+  }
+  .tools input {
+    flex-basis: 100%;
+  }
+  .tools select {
+    max-width: 100%;
+  }
+}

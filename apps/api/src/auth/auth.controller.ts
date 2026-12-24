@@ -1,3 +1,5 @@
+import { Roles } from './roles.decorator';
+import { DeliveryAccount } from './auth.dto';
 import {
   Controller,
   Post,
@@ -15,6 +17,12 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
   @Post('register') register(@Body() body: RegisterDto) {
     return this.authService.register(body);
+  }
+  @UseGuards(RolesGuard)
+  @Roles('ADMIN')
+  @Post('delivery-account')
+  driver(@Body() body: DeliveryAccount) {
+    return this.authService.createDelivery(body);
   }
   @Post('login') login(@Body() body: LoginDto) {
     return this.authService.login(body.email, body.password);

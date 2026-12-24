@@ -28,6 +28,8 @@ export function Shell({
           <span>{ar ? "مصر" : "Egypt"}</span>
           <Link
             className="lang"
+            scroll={false}
+            onClick={() => window.dispatchEvent(new Event("language-switch"))}
             href={path.replace(/^\/(ar|en)/, ar ? "/en" : "/ar")}
             lang={ar ? "en" : "ar"}
           >

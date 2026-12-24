@@ -1,11 +1,14 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { Quantity, type Controls } from "./cart";
+import { sectionName } from "./sections";
 import { departments, groupOf, illustration, normalize } from "./departments";
 export type Item = {
   id: string;
   title: string;
   section?: string;
+  customerPhone?: string;
+  location?: string;
   image?: string;
   createdAt?: string;
   lines?: { title: string; alternate?: string; quantity: number }[];
@@ -49,10 +52,30 @@ export function Market({
   ar: boolean;
   cart: Controls;
 }) {
-  const [dept, setDept] = useState("");
-  const [category, setCategory] = useState("");
-  const [query, setQuery] = useState("");
-  const [limit, setLimit] = useState(36);
+  const [saved] = useState(() => {
+    try {
+      return JSON.parse(sessionStorage.getItem("market-switch") || "{}");
+    } catch {
+      return {};
+    }
+  });
+  const [dept, setDept] = useState<string>(saved.dept || "");
+  const [category, setCategory] = useState<string>(saved.category || "");
+  const [query, setQuery] = useState<string>(saved.query || "");
+  const [limit, setLimit] = useState<number>(saved.limit || 36);
+  useEffect(() => {
+    sessionStorage.removeItem("market-switch");
+    if (saved.y) window.scrollTo(0, saved.y);
+  }, [saved]);
+  useEffect(() => {
+    const remember = () =>
+      sessionStorage.setItem(
+        "market-switch",
+        JSON.stringify({ dept, category, query, limit, y: window.scrollY }),
+      );
+    window.addEventListener("language-switch", remember);
+    return () => window.removeEventListener("language-switch", remember);
+  }, [dept, category, query, limit]);
   const t = (a: string, e: string) => (ar ? a : e);
   const index = useMemo(
     () =>
@@ -60,7 +83,13 @@ export function Market({
         item,
         group: groupOf(item.section || ""),
         text: normalize(
-          [item.title, item.alternate, item.section, item.barcode].join(" "),
+          [
+            item.title,
+            item.alternate,
+            item.section,
+            sectionName(item.section || "", false),
+            item.barcode,
+          ].join(" "),
         ),
       })),
     [items],
@@ -112,7 +141,7 @@ export function Market({
             />
           )}
         </div>
-        <small dir="auto">{item.section}</small>
+        <small dir="auto">{sectionName(item.section || "", ar)}</small>
         <strong dir="auto">{(!ar && item.alternate) || item.title}</strong>
         <Quantity item={item} cart={cart} />
       </article>
@@ -218,7 +247,7 @@ export function Market({
                     setLimit(36);
                   }}
                 >
-                  {s || t("الكل", "All")}
+                  {sectionName(s, ar) || t("الكل", "All")}
                 </button>
               ))}
             </div>

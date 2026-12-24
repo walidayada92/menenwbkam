@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { AuthModule } from './auth/auth.module';
 import { EgyptController } from './egypt.controller';
+import { EgyptAdminController } from './egypt-admin.controller';
 
 import { prisma } from '@menenwbkam/database';
 
@@ -26,6 +27,6 @@ class HealthController {
 
 @Module({
   imports: [AuthModule],
-  controllers: [EgyptController, HealthController],
+  controllers: [EgyptController, EgyptAdminController, HealthController],
 })
 export class AppModule {}

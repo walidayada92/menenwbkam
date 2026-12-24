@@ -23,6 +23,7 @@ enum UserRole {
   SHOPPER
   SELLER
   ADMIN
+  DELIVERY
 }
 
 model User {
@@ -593,6 +594,8 @@ model NotificationDelivery {
 }
 
 model EgyptProduct {
+  enabled Boolean @default(true)
+  deletedAt DateTime? @db.Timestamptz(6)
   id         String @id
   section    String
   title      String
@@ -605,6 +608,8 @@ model EgyptProduct {
 }
 
 model EgyptDelivery {
+  customerPhone String?
+  location String?
   orderId String? @db.Uuid
   quantity Int @default(1)
   @@unique([sellerId, orderId, productId])
