@@ -38,7 +38,7 @@ class NewProduct extends Visibility {
 @Roles('ADMIN')
 export class EgyptAdminController {
   @Get() list() {
-    return prisma.$queryRaw`SELECT id,section,title,enabled,source->>'altname' AS alternate,source->>'barcode' AS barcode FROM "EgyptProduct" WHERE "deletedAt" IS NULL ORDER BY section,title,id`;
+    return prisma.$queryRaw`SELECT id,section,title,image,enabled,source->>'altname' AS alternate,source->>'barcode' AS barcode FROM "EgyptProduct" WHERE "deletedAt" IS NULL ORDER BY section,title,id`;
   }
   @Post() async create(@Body() data: NewProduct) {
     const id = randomUUID();

@@ -1,12 +1,40 @@
 "use client";
 import { useState, useEffect, useRef } from "react";
 import { api, ApiError } from "@/lib/api";
-import { normalize } from "./departments";
+import { groupOf, illustration, normalize } from "./departments";
 import { sectionName, sections } from "./sections";
 import type { Item } from "./market";
 
 export type Product = Item & { enabled: boolean; section: string };
 const path = "egypt/admin/products";
+const productArt: [RegExp, string][] = [
+  [/شيبس|تايجر|بطاطس|potato chips/i, "🥔"],
+  [/جبن|cheese/i, "🧀"],
+  [/فراول|strawberr/i, "🍓"],
+  [/مانج[او]|mango/i, "🥭"],
+  [/موز|banana/i, "🍌"],
+  [/شيكو|شوكو|chocolate/i, "🍫"],
+  [/بسكويت|كوكيز|biscuit|cookie/i, "🍪"],
+  [/حليب|لبن|milk/i, "🥛"],
+  [/(?:^|\s)بيض(?:\s|$)|\beggs?\b/i, "🥚"],
+  [/ليمون|lemon/i, "🍋"],
+  [/برتقال|orange/i, "🍊"],
+  [/تفاح|apple/i, "🍎"],
+  [/زيتون|olive/i, "🫒"],
+  [/عسل|honey/i, "🍯"],
+  [/طماطم|tomato/i, "🍅"],
+  [/دجاج|فراخ|chicken/i, "🍗"],
+  [/تونة|سمك|tuna|fish/i, "🐟"],
+  [/خبز|عيش|bread/i, "🍞"],
+  [/قهوة|coffee/i, "☕"],
+];
+function productIcon(product: Product) {
+  const label = [product.title, product.alternate].join(" ");
+  return (
+    productArt.find(([pattern]) => pattern.test(label))?.[1] ??
+    illustration(product.section)
+  );
+}
 export function CatalogAdmin({
   ar,
   initial,
@@ -55,6 +83,20 @@ export function CatalogAdmin({
       {sectionName(s, ar)}
     </option>
   ));
+  const groups = new Map<string, Product[]>();
+  for (const row of visible) {
+    const group = groups.get(row.section);
+    if (group) group.push(row);
+    else groups.set(row.section, [row]);
+  }
+  const preview = !section && groups.size > 1;
+  const shown = Array.from(groups).slice(0, preview ? limit / 4 : 1);
+  const count = (value: number) => value.toLocaleString(ar ? "ar-EG" : "en-EG");
+  function focusSection(value: string) {
+    setSection(value);
+    setLimit(40);
+    document.querySelector(".admin .tools")?.scrollIntoView({ block: "start" });
+  }
   function open(action: typeof mode, item?: Product) {
     setError("");
     setMessage("");
@@ -139,56 +181,103 @@ export function CatalogAdmin({
       <p role="status">{message}</p>
       {error && !panel.current?.open && <p role="alert">{error}</p>}
       {!visible.length && <p>{t("لا توجد نتائج", "No matching products")}</p>}
-      {visible.slice(0, limit).map((r) => (
-        <article
-          className={"admin-row" + (r.enabled ? "" : " dimmed")}
-          key={r.id}
-        >
-          <div>
-            <strong dir="auto">{name(r)}</strong>
-            <small>
-              {sectionName(r.section, ar)}{" "}
-              {r.barcode && <bdi> · {r.barcode}</bdi>}
-            </small>
+      {section && (
+        <button className="back" onClick={() => focusSection("")}>
+          {t("→ كل الأقسام", "← All sections")}
+        </button>
+      )}
+      {shown.map(([kind, products]) => (
+        <section className="admin-section" key={kind}>
+          <div className="line">
+            <h2>
+              {sectionName(kind, ar)} <small>({count(products.length)})</small>
+            </h2>
+            {preview && products.length > 4 && (
+              <button onClick={() => focusSection(kind)}>
+                {t("عرض الكل ←", "View all →")}
+              </button>
+            )}
           </div>
-          <div className="actions">
-            <span>
-              {r.enabled ? t("ظاهر", "Visible") : t("مخفي", "Hidden")}
-            </span>
-            <button
-              disabled={busy}
-              onClick={() =>
-                run(async () => {
-                  await api(
-                    path + "/" + encodeURIComponent(r.id) + "/visibility",
-                    {
-                      method: "POST",
-                      body: JSON.stringify({ enabled: !r.enabled }),
-                    },
-                  );
-                  setRows(
-                    rows.map((p) =>
-                      p.id === r.id ? { ...p, enabled: !p.enabled } : p,
-                    ),
-                  );
-                })
-              }
-            >
-              {r.enabled ? t("إخفاء", "Hide") : t("إظهار", "Enable")}
-            </button>
-            <button
-              disabled={busy}
-              className="danger"
-              onClick={() => open("remove", r)}
-            >
-              {t("حذف", "Delete")}
-            </button>
+          <div className="admin-grid">
+            {products.slice(0, preview ? 4 : limit).map((r) => (
+              <article
+                className={"admin-card" + (r.enabled ? "" : " dimmed")}
+                key={r.id}
+              >
+                <div
+                  className="admin-image"
+                  style={{ backgroundColor: groupOf(kind).color }}
+                >
+                  <span aria-hidden="true">{productIcon(r)}</span>
+                  {r.image && (
+                    <img
+                      src={r.image}
+                      loading="lazy"
+                      alt=""
+                      onError={(e) => {
+                        e.currentTarget.hidden = true;
+                      }}
+                    />
+                  )}
+                  <span className="availability">
+                    {r.enabled ? t("ظاهر", "Visible") : t("مخفي", "Hidden")}
+                  </span>
+                </div>
+                <strong dir="auto">{name(r)}</strong>
+                {r.barcode && (
+                  <small>
+                    <bdi dir="ltr">{r.barcode}</bdi>
+                  </small>
+                )}
+                <div className="card-actions">
+                  <button
+                    aria-label={
+                      (r.enabled
+                        ? t("إخفاء ", "Hide ")
+                        : t("إظهار ", "Enable ")) + name(r)
+                    }
+                    disabled={busy}
+                    onClick={() =>
+                      run(async () => {
+                        await api(
+                          path + "/" + encodeURIComponent(r.id) + "/visibility",
+                          {
+                            method: "POST",
+                            body: JSON.stringify({ enabled: !r.enabled }),
+                          },
+                        );
+                        setRows(
+                          rows.map((p) =>
+                            p.id === r.id ? { ...p, enabled: !p.enabled } : p,
+                          ),
+                        );
+                      })
+                    }
+                  >
+                    {r.enabled ? t("إخفاء", "Hide") : t("إظهار", "Enable")}
+                  </button>
+                  <button
+                    disabled={busy}
+                    className="danger"
+                    aria-label={t("حذف ", "Delete ") + name(r)}
+                    onClick={() => open("remove", r)}
+                  >
+                    <svg aria-hidden="true" viewBox="0 0 24 24">
+                      <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7" />
+                    </svg>
+                    {t("حذف", "Delete")}
+                  </button>
+                </div>
+              </article>
+            ))}
           </div>
-        </article>
+        </section>
       ))}
-      {visible.length > limit && (
+      {(preview ? groups.size > shown.length : visible.length > limit) && (
         <button className="more" onClick={() => setLimit(limit + 40)}>
-          {t("عرض المزيد", "Show more")}
+          {preview
+            ? t("عرض أقسام أخرى", "More sections")
+            : t("عرض المزيد", "Show more")}
         </button>
       )}
       <dialog

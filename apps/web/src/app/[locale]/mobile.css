@@ -636,7 +636,6 @@ main:has(.staff-view, .signin) + nav {
   display: none;
 }
 .session,
-.admin-row,
 .actions,
 .contact,
 .tools,
@@ -646,8 +645,7 @@ main:has(.staff-view, .signin) + nav {
   gap: 12px;
   flex-wrap: wrap;
 }
-.session,
-.admin-row {
+.session {
   justify-content: space-between;
 }
 .session {
@@ -662,25 +660,11 @@ main:has(.staff-view, .signin) + nav {
   border-radius: 12px;
   padding: 8px 14px;
 }
-.session strong,
-.admin-row span {
+.session strong {
   padding: 5px 11px;
   background: var(--mint);
   border-radius: 18px;
   font-size: 0.9rem;
-}
-.admin-row {
-  border-bottom: 1px solid var(--line);
-  padding: 14px 8px;
-  overflow-wrap: anywhere;
-}
-.admin-row small {
-  display: block;
-  margin-top: 4px;
-}
-.admin-row > div:first-child {
-  flex: 1;
-  min-width: min(240px, 100%);
 }
 .actions button {
   border-radius: 11px;
@@ -688,7 +672,6 @@ main:has(.staff-view, .signin) + nav {
   background: var(--green);
   padding: 10px 16px;
 }
-.admin-row button,
 .admin > .actions button + button {
   color: var(--green);
   background: var(--mint);
@@ -697,15 +680,176 @@ main:has(.staff-view, .signin) + nav {
   background: #fff1ed;
   color: #a12420;
 }
-.dimmed {
-  background: #f8f9f9;
+
+.admin-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
 }
-.dimmed > div:first-child {
-  opacity: 0.54;
+.admin-section .line {
+  margin: 24px 0 12px;
 }
-.dimmed span {
-  background: #e8ebea;
-  color: var(--muted);
+.admin-section .line button {
+  flex-shrink: 0;
+}
+.admin-section h2 {
+  font-size: 1.25rem;
+}
+.admin-section h2 small {
+  font-weight: 500;
+}
+.admin-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-wrap: anywhere;
+  border-radius: 20px;
+  border: 1px solid var(--line);
+  box-shadow: 0 3px 10px #0e483508;
+  padding: 10px;
+}
+.admin-image {
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  position: relative;
+  height: clamp(128px, 14vw, 172px);
+  border-radius: 13px;
+  overflow: hidden;
+}
+.admin-image > span:first-child {
+  font-size: clamp(3.7rem, 5vw, 5rem);
+  filter: drop-shadow(0 7px 5px #1c40271a);
+  transform: translateY(8px);
+}
+.admin-image img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: white;
+  object-fit: contain;
+}
+.availability {
+  position: absolute;
+  top: 8px;
+  inset-inline-start: 8px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  background: white;
+  color: #066248;
+  font-size: 0.75rem;
+  font-weight: 750;
+  padding: 3px 9px;
+  border-radius: 20px;
+}
+.availability:before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #169467;
+}
+.admin-card strong {
+  line-height: 1.45;
+  padding-inline: 3px;
+}
+.admin-card small {
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  padding-inline: 3px;
+}
+.card-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: 5px;
+}
+.card-actions button {
+  background: var(--mint);
+  color: var(--green);
+  border-radius: 11px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  font-size: 0.9rem;
+}
+.card-actions svg {
+  width: 16px;
+  height: 16px;
+}
+.admin-card.dimmed {
+  background: #f4f5f5;
+  border-color: #d9dddc;
+  color: #606867;
+  box-shadow: none;
+}
+.dimmed .admin-image {
+  filter: grayscale(1);
+  opacity: 0.8;
+}
+.dimmed .admin-image img,
+.dimmed .admin-image > span:first-child {
+  opacity: 0.6;
+}
+.dimmed .availability {
+  background: #454948;
+  color: white;
+}
+.dimmed .availability:before {
+  background: transparent;
+  border: 1px solid white;
+}
+.dimmed .card-actions button:first-child {
+  background: white;
+  border: 1px solid #b5c0bc;
+}
+.card-actions button:hover {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+@media (max-width: 900px) {
+  .admin-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+}
+@media (max-width: 520px) {
+  .admin-card {
+    padding: 7px;
+    border-radius: 15px;
+    gap: 6px;
+    font-size: 0.92rem;
+  }
+  .admin-grid {
+    gap: 10px;
+  }
+  .admin-section h2 {
+    font-size: 1.07rem;
+  }
+  .card-actions {
+    gap: 4px;
+  }
+  .card-actions button {
+    font-size: 0.8rem;
+    gap: 3px;
+  }
+  .admin-card small {
+    font-size: 0.72rem;
+  }
+}
+@media (max-width: 390px) {
+  .card-actions svg {
+    display: none;
+  }
+}
+@media (max-width: 355px) {
+  .card-actions {
+    grid-template-columns: 1fr;
+  }
 }
 .tools {
   margin: 20px 0;
@@ -781,11 +925,6 @@ main:has(.staff-view, .signin) + nav {
   margin-top: 14px;
 }
 @media (max-width: 550px) {
-  .admin-row .actions {
-    gap: 7px;
-    width: 100%;
-    justify-content: space-between;
-  }
   .admin .actions button {
     font-size: 0.9rem;
     padding: 10px;
