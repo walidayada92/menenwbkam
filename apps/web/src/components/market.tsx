@@ -8,7 +8,7 @@ export type Item = {
   section?: string;
   image?: string;
   createdAt?: string;
-  lines?: { title: string; quantity: number }[];
+  lines?: { title: string; alternate?: string; quantity: number }[];
   alternate?: string;
   barcode?: string;
 };

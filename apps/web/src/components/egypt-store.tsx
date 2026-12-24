@@ -130,8 +130,10 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
               {(item.lines ?? [{ title: item.title, quantity: 1 }]).map(
                 (line, i) => (
                   <div className="history-line" key={i}>
-                    <strong dir="auto">{line.title}</strong>
-                    <bdi dir="ltr">? {line.quantity}</bdi>
+                    <strong dir="auto">
+                      {(!ar && line.alternate) || line.title}
+                    </strong>
+                    <bdi dir="ltr">× {line.quantity}</bdi>
                   </div>
                 ),
               )}

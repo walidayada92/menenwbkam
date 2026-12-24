@@ -56,10 +56,20 @@ export class EgyptController {
   }
 
   @Get('deliveries') deliveries(@Req() req: AuthRequest) {
-    return prisma.$queryRaw`SELECT coalesce("orderId",id) AS id, min(title) AS title, min("createdAt") AS "createdAt",
-      jsonb_agg(jsonb_build_object('title',title,'quantity',quantity) ORDER BY title,"productId") AS lines
-      FROM "EgyptDelivery" WHERE "sellerId" = ${req.user.sub}
-      GROUP BY coalesce("orderId",id) ORDER BY min("createdAt") DESC, coalesce("orderId",id)`;
+    // Localize matching snapshots without replacing a historical product with a renamed one.
+    return prisma.$queryRaw`WITH localized AS (
+      SELECT coalesce(d."orderId", d.id) AS id, d."createdAt", d."productId", d.quantity,
+        CASE WHEN p.source ? 'importAltname' AND d.title = p.source->>'name'
+          THEN p.title ELSE d.title END AS title,
+        CASE WHEN d.title = p.title OR (p.source ? 'importAltname' AND d.title = p.source->>'name')
+          THEN nullif(p.source->>'altname','') END AS alternate
+      FROM "EgyptDelivery" d JOIN "EgyptProduct" p ON p.id=d."productId"
+      WHERE d."sellerId" = ${req.user.sub}
+    )
+    SELECT id, min(title) AS title, min("createdAt") AS "createdAt",
+      jsonb_agg(jsonb_strip_nulls(jsonb_build_object('title',title,'alternate',alternate,'quantity',quantity))
+        ORDER BY title,"productId") AS lines
+      FROM localized GROUP BY id ORDER BY min("createdAt") DESC, id`;
   }
 
   @Post('checkout') checkout(@Req() req: AuthRequest, @Body() body: Checkout) {

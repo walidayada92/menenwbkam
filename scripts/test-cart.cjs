@@ -28,6 +28,10 @@ assert.equal(list.length,1);
 assert.deepEqual(list[0].lines,[{title:"Bread",quantity:3},{title:"Milk",quantity:1}]);
 assert.deepEqual(await api.deliveries({user:{sub:"b"}}),[]);
 assert(!JSON.stringify(list).includes("price"));
+await c.query(`UPDATE "EgyptProduct" SET title='خبز',source='{"name":"Bread","altname":"Bread","importAltname":""}' WHERE id='1'`);
+const history=await api.deliveries(req);
+assert.deepEqual(history[0].lines.find(line=>line.quantity===3),{title:"خبز",alternate:"Bread",quantity:3});
+assert.equal((await c.query(`SELECT title FROM "EgyptDelivery" WHERE "productId"='1'`)).rows[0].title,"Bread");
 console.log("Cart transaction, retries, rollback, quantities, seller isolation and price checks passed");
 }finally{await c.end();await prisma.$disconnect()}
 }
