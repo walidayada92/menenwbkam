@@ -1,7 +1,6 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
 import { CatalogService } from './catalog.service';
 import { SearchDto } from '../seller/seller.dto';
-import { externalSuggestions } from '../external-sync/search-index';
 @Controller('catalog')
 export class CatalogController {
   constructor(private service: CatalogService) {}
@@ -14,14 +13,10 @@ export class CatalogController {
   @Get('marketplace-autocomplete') async autocomplete(@Query() query: SearchDto) {
     if (!query.q?.trim()) return [];
     query.page = 1;
-    const [catalog, external] = await Promise.all([
-      this.service.search(query),
-      externalSuggestions(query.q),
-    ]);
-    const products = catalog.items
+    const catalog = await this.service.search(query);
+    return catalog.items
       .slice(0, 8)
       .map((p) => ({ id: p.id, title: p.modelName }));
-    return [...products, ...external].slice(0, 8);
   }
   @Get('products/:id') detail(@Param('id') id: string) {
     return this.service.detail(id);

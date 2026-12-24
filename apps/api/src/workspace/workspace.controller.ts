@@ -134,7 +134,7 @@ export class AnalyticsController {
       ['Menenwbkam seller report', 'SAR', 'Asia/Riyadh'],
       ['Period start', data.start],
       ['Period end', data.end],
-      ['Comparison impressions', data.views],
+      ['Product impressions', data.views],
       ['Offer clicks', data.clicks],
       ['Browsing sessions', data.sessions],
       ['Attributed conversion %', data.conversionRate],

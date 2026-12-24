@@ -32,7 +32,7 @@ describe('Marketplace workflows with PostgreSQL', () => {
     stock: 5,
     productUrl: 'https://example.com/buy',
     descriptionAr: 'هاتف للمقارنة',
-    descriptionEn: 'A comparison phone',
+    descriptionEn: 'A sample phone',
   });
   async function signup(name: string, role = 'SELLER') {
     const registered = await request(app.getHttpServer())

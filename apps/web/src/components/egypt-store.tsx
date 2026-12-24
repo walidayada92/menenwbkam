@@ -3,19 +3,12 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, ApiError } from "@/lib/api";
 
-type Item = {
-  id: string;
-  title: string;
-  section?: string;
-  image?: string;
-  createdAt?: string;
-};
+import { Market, Welcome, type Item } from "./market";
 export function Store({ locale, orders }: { locale: string; orders: boolean }) {
   const ar = locale === "ar";
   const t = (arabic: string, english: string) => (ar ? arabic : english);
   const router = useRouter();
   const [items, setItems] = useState<Item[]>([]);
-  const [section, setSection] = useState("");
   const [phase, setPhase] = useState("loading");
   const [attempt, retry] = useState(0);
   const [error, setError] = useState("");
@@ -70,54 +63,59 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
   }
   if (phase === "login")
     return (
-      <form
-        onSubmit={async (event) => {
-          event.preventDefault();
-          const data = new FormData(event.currentTarget);
-          setBusy(true);
-          setError("");
-          try {
-            const { user } = await api<{ user: { role: string } }>(
-              "auth/login",
-              {
-                method: "POST",
-                body: JSON.stringify(Object.fromEntries(data)),
-              },
-            );
-            if (user.role === "SELLER") retry((n) => n + 1);
-            else setError(t("استخدم حساب تاجر.", "Use a seller account."));
-          } catch {
-            setError(t("تعذر تسجيل الدخول.", "Sign-in failed."));
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
-        <h1>{t("دخول التاجر", "Seller sign-in")}</h1>
-        <label>
-          {t("البريد الإلكتروني", "Email")}
-          <input name="email" type="email" autoComplete="username" required />
-        </label>
-        <label>
-          {t("كلمة المرور", "Password")}
-          <input
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            required
-          />
-        </label>
-        <button disabled={busy}>{t("دخول", "Sign in")}</button>
-        <span role="alert">{error}</span>
-      </form>
+      <div className="signin">
+        <Welcome ar={ar} login />
+        <form
+          onSubmit={async (event) => {
+            event.preventDefault();
+            const data = new FormData(event.currentTarget);
+            setBusy(true);
+            setError("");
+            try {
+              const { user } = await api<{ user: { role: string } }>(
+                "auth/login",
+                {
+                  method: "POST",
+                  body: JSON.stringify(Object.fromEntries(data)),
+                },
+              );
+              if (user.role === "SELLER") retry((n) => n + 1);
+              else setError(t("استخدم حساب تاجر.", "Use a seller account."));
+            } catch {
+              setError(t("تعذر تسجيل الدخول.", "Sign-in failed."));
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <h1>{t("دخول التاجر", "Seller sign-in")}</h1>
+          <label>
+            {t("البريد الإلكتروني", "Email")}
+            <input name="email" type="email" autoComplete="username" required />
+          </label>
+          <label>
+            {t("كلمة المرور", "Password")}
+            <input
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              required
+            />
+          </label>
+          <button disabled={busy}>{t("دخول", "Sign in")}</button>
+          <span role="alert">{error}</span>
+        </form>
+      </div>
     );
   return (
     <>
-      <h1>
-        {orders
-          ? t("طلبات التوصيل", "Delivery orders")
-          : t("منتجات البقالة", "Grocery products")}
-      </h1>
+      {(orders || phase !== "ready" || !items.length) && (
+        <h1>
+          {orders
+            ? t("طلبات التوصيل", "Delivery orders")
+            : t("منتجات البقالة", "Grocery products")}
+        </h1>
+      )}
       {phase === "loading" && (
         <p role="status">{t("جارٍ التحميل…", "Loading…")}</p>
       )}
@@ -139,26 +137,19 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
               )}
         </p>
       )}
-      {!orders && items.length > 0 && (
-        <label>
-          {t("القسم", "Section")}
-          <select value={section} onChange={(e) => setSection(e.target.value)}>
-            <option value="">{t("كل الأقسام", "All sections")}</option>
-            {Array.from(new Set(items.map((i) => i.section))).map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </select>
-        </label>
+      {error && (
+        <p className="notice" role="alert">
+          {error}
+        </p>
       )}
-      <p role="alert">{error}</p>
-      <section className="grid">
-        {items
-          .filter((i) => orders || !section || i.section === section)
-          .map((item) => (
+      {!orders && items.length > 0 && (
+        <Market items={items} ar={ar} busy={busy} order={order} />
+      )}
+      {orders && (
+        <section className="orders">
+          {items.map((item) => (
             <article key={item.id}>
-              {item.image && <img src={item.image} alt="" loading="lazy" />}
-              <small>{item.section}</small>
-              <strong>{item.title}</strong>
+              <strong dir="auto">{item.title}</strong>
               {item.createdAt && (
                 <time dateTime={item.createdAt}>
                   {new Intl.DateTimeFormat(locale + "-EG", {
@@ -168,14 +159,10 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
                   }).format(new Date(item.createdAt))}
                 </time>
               )}
-              {!orders && (
-                <button disabled={busy} onClick={() => order(item.id)}>
-                  {t("اطلب", "Order")}
-                </button>
-              )}
             </article>
           ))}
-      </section>
+        </section>
+      )}
     </>
   );
 }

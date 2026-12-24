@@ -7,10 +7,6 @@
     "packages/*"
   ],
   "scripts": {
-    "pipeline:worker": "npm run worker --workspace=api",
-    "pipeline:scheduler": "npm run scheduler --workspace=api",
-    "pipeline:bootstrap": "npm run pipeline:bootstrap --workspace=api",
-    "test:pipeline": "node scripts/test-comparison-pipeline.cjs",
     "build": "turbo build",
     "dev": "turbo dev",
     "lint": "turbo lint",
@@ -19,7 +15,7 @@
     "db:generate": "npm run generate --workspace=@menenwbkam/database",
     "db:migrate": "npm run migrate:deploy --workspace=@menenwbkam/database",
     "db:seed": "npm run seed --workspace=@menenwbkam/database",
-    "test:smoke": "node scripts/smoke-comparison.mjs",
+    "test:smoke": "node scripts/smoke-egypt.mjs",
     "format:check": "prettier --check \"apps/**/*.{ts,tsx}\" \"packages/**/*.{ts,tsx}\" \"scripts/*.mjs\""
   },
   "devDependencies": {

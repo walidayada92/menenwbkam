@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import Link from "next/link";
+import { Shell } from "@/components/shell";
 import "./mobile.css";
 export const metadata: Metadata = {
   title: "منين وبكام | مصر",
@@ -20,18 +20,7 @@ export default async function Layout({
   return (
     <html lang={ar ? "ar-EG" : "en-EG"} dir={ar ? "rtl" : "ltr"}>
       <body>
-        <header>
-          <strong>{ar ? "منين وبكام" : "Menenwbkam"}</strong>
-          <span>{ar ? "مصر" : "Egypt"}</span>
-          <Link href={ar ? "/en" : "/ar"}>{ar ? "English" : "العربية"}</Link>
-        </header>
-        <main>{children}</main>
-        <nav>
-          <Link href={`/${locale}`}>{ar ? "المنتجات" : "Products"}</Link>
-          <Link href={`/${locale}/delivery-orders`}>
-            {ar ? "طلبات التوصيل" : "Delivery orders"}
-          </Link>
-        </nav>
+        <Shell locale={locale}>{children}</Shell>
       </body>
     </html>
   );
