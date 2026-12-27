@@ -241,25 +241,31 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
                   mapPin={item.mapPin}
                 />
               </div>
-              {(item.lines ?? [{ title: item.title, quantity: 1 }]).map(
-                (line, i) => (
-                  <div className="history-line" key={i}>
-                    <strong dir="auto">
-                      {(!ar && line.alternate) || line.title}
-                    </strong>
-                    <bdi dir="ltr">× {line.quantity}</bdi>
-                  </div>
-                ),
-              )}
-              {item.createdAt && (
-                <time dateTime={item.createdAt}>
-                  {new Intl.DateTimeFormat(locale + "-EG", {
-                    timeZone: "Africa/Cairo",
-                    dateStyle: "medium",
-                    timeStyle: "short",
-                  }).format(new Date(item.createdAt))}
-                </time>
-              )}
+              <details className="order-items">
+                <summary>
+                  {t("تفاصيل الطلب", "Order details")} (
+                  {item.lines?.length ?? 1})
+                </summary>
+                {(item.lines ?? [{ title: item.title, quantity: 1 }]).map(
+                  (line, i) => (
+                    <div className="history-line" key={i}>
+                      <strong dir="auto">
+                        {(!ar && line.alternate) || line.title}
+                      </strong>
+                      <bdi dir="ltr">× {line.quantity}</bdi>
+                    </div>
+                  ),
+                )}
+                {item.createdAt && (
+                  <time dateTime={item.createdAt}>
+                    {new Intl.DateTimeFormat(locale + "-EG", {
+                      timeZone: "Africa/Cairo",
+                      dateStyle: "medium",
+                      timeStyle: "short",
+                    }).format(new Date(item.createdAt))}
+                  </time>
+                )}
+              </details>
             </article>
           ))}
         </section>

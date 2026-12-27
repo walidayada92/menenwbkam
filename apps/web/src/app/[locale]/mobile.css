@@ -1064,3 +1064,7 @@ main:has(.staff-view, .signin) + nav {
 .address-picker .cart-foot {
   padding-block: 12px calc(12px + env(safe-area-inset-bottom));
 }
+
+.order-items summary {cursor:pointer;font-weight:700;padding-block:12px;border-top:1px solid var(--line);color:#10624e}
+.order-items .history-line {margin-bottom:10px}
+.orders article {grid-template-columns:minmax(0,1fr)}

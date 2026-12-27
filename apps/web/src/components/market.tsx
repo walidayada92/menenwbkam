@@ -6,8 +6,14 @@ import { departments, groupOf, illustration, normalize } from "./departments";
 export type Item = {
   trip?: string;
   assigned?: boolean;
+  acceptedAt?: string;
+  estimatedArrival?: string;
+  departedAt?: string;
+  completedAt?: string;
   done?: boolean;
   gps?: string;
+  driverName?: string;
+  seenAt?: string;
   id: string;
   title: string;
   section?: string;

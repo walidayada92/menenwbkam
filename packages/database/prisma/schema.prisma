@@ -649,6 +649,9 @@ model Dispatch {
   orderId String @db.Uuid
   driverId String?
   driver User? @relation("Driver", fields: [driverId], references: [id], onDelete: NoAction)
+  acceptedAt DateTime? @db.Timestamptz
+  estimatedArrival DateTime? @db.Timestamptz
+  departedAt DateTime? @db.Timestamptz
   completedAt DateTime? @db.Timestamptz
   pin String?
   seenAt DateTime? @db.Timestamptz
