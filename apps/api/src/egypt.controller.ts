@@ -17,6 +17,7 @@ import {
 import {
   ArrayNotEmpty,
   ArrayUnique,
+  IsIn,
   IsArray,
   IsLatLong,
   IsOptional,
@@ -65,6 +66,11 @@ class Checkout extends Address {
   items!: CartLine[];
 }
 
+class TripAction {
+  @IsIn(['accept', 'share', 'stop', 'complete']) action!:
+    'accept' | 'share' | 'stop' | 'complete';
+  @IsOptional() @IsLatLong() @MaxLength(32) pin?: string;
+}
 @Controller('egypt')
 @UseGuards(RolesGuard)
 @Roles('BUYER')
@@ -108,23 +114,67 @@ export class EgyptController {
     return prisma.$queryRaw`SELECT id, section, title, image, source->>'altname' AS alternate, source->>'barcode' AS barcode FROM "EgyptProduct" WHERE enabled AND "deletedAt" IS NULL ORDER BY section, title, id`;
   }
 
+  @Roles('ADMIN')
+  @Get('drivers')
+  drivers() {
+    return prisma.$queryRaw`SELECT u.id,u.name,u.email,count(d.id)::int AS total,
+    count(d."completedAt")::int AS completed FROM "User" u LEFT JOIN "Dispatch" d ON u.id=d."driverId"
+    WHERE u.role='DELIVERY' GROUP BY u.id ORDER BY u.name,u.email`;
+  }
+
+  @Roles('DELIVERY')
+  @Post('trips/:id')
+  async trip(
+    @Req() req: AuthRequest,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: TripAction,
+  ) {
+    const driverId = req.user.sub;
+    const { action, pin } = body;
+    if (action === 'share' && !pin)
+      throw new ConflictException('Missing location');
+    const result = await prisma.dispatch.updateMany({
+      where: {
+        id,
+        driverId: action === 'accept' ? null : driverId,
+        ...(action === 'stop' ? {} : { completedAt: null }),
+      },
+      data:
+        action === 'accept'
+          ? { driverId }
+          : action === 'share'
+            ? { pin, seenAt: new Date() }
+            : {
+                pin: null,
+                seenAt: null,
+                ...(action === 'complete' ? { completedAt: new Date() } : {}),
+              },
+    });
+    if (!result.count) throw new ConflictException('Request unavailable');
+    return { updated: true };
+  }
+
   @Roles('BUYER', 'DELIVERY') @Get('deliveries') deliveries(
     @Req() req: AuthRequest,
   ) {
     // Localize matching snapshots without replacing a historical product with a renamed one.
     return prisma.$queryRaw`WITH localized AS (
-      SELECT coalesce(d."orderId", d.id) AS id, d."createdAt",d."sellerId",d."customerPhone",d.location,d."mapPin", d."productId", d.quantity,
+      SELECT t.id AS trip,t."driverId" IS NOT NULL AS assigned,t."completedAt" IS NOT NULL AS done,
+      CASE WHEN t."seenAt">now()-interval '90 seconds' THEN t.pin END AS gps,
+      coalesce(d."orderId", d.id) AS id, d."createdAt",d."sellerId",d."customerPhone",d.location,d."mapPin", d."productId", d.quantity,
         CASE WHEN p.source ? 'importAltname' AND d.title = p.source->>'name'
           THEN p.title ELSE d.title END AS title,
         CASE WHEN d.title = p.title OR (p.source ? 'importAltname' AND d.title = p.source->>'name')
           THEN nullif(p.source->>'altname','') END AS alternate
       FROM "EgyptDelivery" d JOIN "EgyptProduct" p ON p.id=d."productId"
-      WHERE (${req.user.role === 'DELIVERY'} OR d."sellerId" = ${req.user.sub})
+      LEFT JOIN "Dispatch" t ON t."buyerId"=d."sellerId" AND t."orderId"=d."orderId"
+      WHERE CASE WHEN ${req.user.role === 'DELIVERY'} THEN t.id IS NOT NULL AND (t."driverId" IS NULL OR t."driverId"=${req.user.sub})
+      ELSE d."sellerId"=${req.user.sub} END
     )
-    SELECT id,min("customerPhone") AS "customerPhone",min(location) AS location,min("mapPin") AS "mapPin", min(title) AS title, min("createdAt") AS "createdAt",
+    SELECT id,trip,assigned,done,gps,min("customerPhone") AS "customerPhone",min(location) AS location,min("mapPin") AS "mapPin", min(title) AS title, min("createdAt") AS "createdAt",
       jsonb_agg(jsonb_strip_nulls(jsonb_build_object('title',title,'alternate',alternate,'quantity',quantity))
         ORDER BY title,"productId") AS lines
-      FROM localized GROUP BY id,"sellerId" ORDER BY min("createdAt") DESC, id`;
+      FROM localized GROUP BY id,"sellerId",trip,assigned,done,gps ORDER BY min("createdAt") DESC, id`;
   }
 
   @Post('checkout') checkout(@Req() req: AuthRequest, @Body() body: Checkout) {
@@ -161,6 +211,9 @@ export class EgyptController {
           FROM jsonb_to_recordset(${JSON.stringify(body.items)}::jsonb) AS line("productId" text,quantity integer)
           JOIN "EgyptProduct" p ON p.id=line."productId" AND p.enabled AND p."deletedAt" IS NULL`;
         if (count !== body.items.length) throw new NotFoundException();
+        await tx.dispatch.create({
+          data: { buyerId: buyer, orderId: body.id },
+        });
       }
       return { id: body.id };
     });

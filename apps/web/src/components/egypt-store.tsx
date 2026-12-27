@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
+import { Trip } from "./trip";
+import { useCallback, useRef, useEffect, useState } from "react";
 import { CatalogAdmin, type Product } from "./catalog-admin";
 import { Shopping } from "./cart";
 import { api, ApiError } from "@/lib/api";
@@ -13,6 +14,37 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
   const [items, setItems] = useState<Item[]>([]);
   const [phase, setPhase] = useState("loading");
   const [attempt, retry] = useState(0);
+  const [sharing, setSharing] = useState("");
+  const sequence = useRef(0);
+  const refresh = useCallback(() => {
+    const n = ++sequence.current;
+    api<Item[]>("egypt/deliveries")
+      .then((data) => {
+        if (n === sequence.current) {
+          setItems(data);
+          setError("");
+        }
+      })
+      .catch((err) => {
+        if (n !== sequence.current) return;
+        setItems((old) => old.map((item) => ({ ...item, gps: undefined })));
+        setError(ar ? "تعذر تحديث الطلبات" : "Orders could not be refreshed");
+        if (err instanceof ApiError && [401, 403].includes(err.status))
+          window.location.reload();
+      });
+  }, [ar]);
+  useEffect(() => {
+    if (
+      phase !== "ready" ||
+      !(role === "DELIVERY" || (role === "BUYER" && orders))
+    )
+      return;
+    const timer = setInterval(refresh, 20000);
+    return () => {
+      clearInterval(timer);
+      sequence.current++;
+    };
+  }, [role, orders, phase, refresh]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -149,7 +181,7 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
         </p>
       )}
       {history && phase === "ready" && (
-        <button className="back" onClick={() => retry((n) => n + 1)}>
+        <button className="back" onClick={refresh}>
           {t("تحديث الطلبات", "Refresh orders")}
         </button>
       )}
@@ -174,7 +206,17 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
       {history && (
         <section className="orders">
           {items.map((item) => (
-            <article key={item.id}>
+            <article key={item.trip || item.id}>
+              {item.trip && (
+                <Trip
+                  item={item}
+                  driver={role === "DELIVERY"}
+                  ar={ar}
+                  sharing={sharing}
+                  setSharing={setSharing}
+                  refresh={refresh}
+                />
+              )}
               <div className="contact">
                 <bdi>#{item.id.slice(0, 8)}</bdi>
                 {item.customerPhone && (

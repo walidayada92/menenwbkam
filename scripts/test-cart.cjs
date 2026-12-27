@@ -13,7 +13,7 @@ const c=new Client({connectionString:url.href});
 await c.connect();
 try{
 await c.query(`CREATE TYPE "UserRole" AS ENUM ('ADMIN','SELLER','SHOPPER'); CREATE TABLE "User"(id text primary key, role "UserRole" NOT NULL DEFAULT 'SELLER', "updatedAt" timestamptz DEFAULT now()); INSERT INTO "User"(id) VALUES ('a'),('b')`);
-for(const migration of ["20261216000000_egypt_delivery","20261216010000_optional_catalog_prices","20261224000000_egypt_cart","20261224010000_egypt_roles","20261224020000_egypt_addresses","20261224030000_buyer_role","20261224030100_buyer_accounts"]){
+for(const migration of ["20261216000000_egypt_delivery","20261216010000_optional_catalog_prices","20261224000000_egypt_cart","20261224010000_egypt_roles","20261224020000_egypt_addresses","20261224030000_buyer_role","20261224030100_buyer_accounts","20261227000000_dispatch"]){
 await c.query(readFileSync("packages/database/prisma/migrations/"+migration+"/migration.sql","utf8"));
 }
 assert.equal((await c.query(`SELECT * FROM "User" WHERE role='BUYER'`)).rowCount,2);
@@ -35,6 +35,8 @@ await assert.rejects(api.checkout(req,{...order,id:randomUUID(),items:[...order.
 await c.query('UPDATE "EgyptProduct" SET enabled=false');
 assert.deepEqual(await api.products(),[]);
 await assert.rejects(api.checkout(req,{...order,id:randomUUID()}),e=>e.status===404);
+await c.query(`ALTER TABLE "User" ADD COLUMN name text, ADD COLUMN email text, ADD COLUMN "passwordHash" text;
+INSERT INTO "User"(id,role) VALUES ('driver','DELIVERY'),('other','DELIVERY')`);
 const driver=await api.deliveries({user:{sub:"driver",role:"DELIVERY"}});
 await api.removeAddress(req,saved.id);
 assert.deepEqual(await api.addresses(req),[]);
@@ -43,6 +45,28 @@ assert.equal(driver[0].mapPin,address.mapPin);
 assert.equal(driver.length,1);
 assert.equal(driver[0].customerPhone,order.customerPhone);
 assert.equal(driver[0].location,order.location);
+const trip=driver[0].trip;
+const courier={user:{sub:"driver",role:"DELIVERY"}}, rival={user:{sub:"other",role:"DELIVERY"}};
+await api.trip(courier,trip,{action:"accept"});
+await assert.rejects(api.trip(rival,trip,{action:"accept"}),e=>e.status===409);
+await assert.rejects(api.trip(rival,trip,{action:"share",pin:"30,31"}),e=>e.status===409);
+assert.deepEqual(await api.deliveries(rival),[]);
+await api.trip(courier,trip,{action:"share",pin:"30,31"});
+assert.equal((await api.deliveries(req))[0].gps,"30,31");
+await c.query(`UPDATE "Dispatch" SET "seenAt"=now()-interval '2 minutes'`);
+assert.equal((await api.deliveries(req))[0].gps,null);
+await api.trip(courier,trip,{action:"stop"});
+await api.trip(courier,trip,{action:"complete"});
+await assert.rejects(api.trip(courier,trip,{action:"share",pin:"30,31"}),e=>e.status===409);
+const accounts=await api.drivers();
+assert.equal(accounts.find(d=>d.id==="driver").completed,1);
+assert.equal(accounts.find(d=>d.id==="other").total,0);
+const {AuthService}=require("../apps/api/dist/auth/auth.service");
+const auth=new AuthService({});
+await auth.resetDriver("driver","new-password");
+await assert.rejects(auth.resetDriver("a","not-allowed"),e=>e.status===409);
+assert.equal((await c.query(`SELECT "sessionVersion" FROM "User" WHERE id='driver'`)).rows[0].sessionVersion,1);
+console.log("Driver isolation, tracking expiry, completion, summary and password reset passed");
 const list=await api.deliveries(req);
 assert.equal(list.length,1);
 assert.deepEqual(list[0].lines,[{title:"Bread",quantity:3},{title:"Milk",quantity:1}]);

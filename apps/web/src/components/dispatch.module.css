@@ -1,0 +1,63 @@
+.panel,
+.trip {
+  background: #eff8f4;
+  color: #143f36;
+  border: 1px solid #bdded2;
+  border-radius: 16px;
+  padding: 14px;
+  margin-block: 12px;
+  overflow-wrap: anywhere;
+}
+.panel summary {
+  cursor: pointer;
+  font-weight: 750;
+  padding: 6px;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 275px), 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+.card,
+.trip,
+.card form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: stretch;
+  min-width: 0;
+}
+.card {
+  background: white;
+  padding: 16px;
+  border-radius: 12px;
+}
+.card input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px;
+  border: 1px solid #89ada1;
+  border-radius: 8px;
+}
+.trip {
+  grid-column: 1/-1;
+}
+.trip a {
+  color: #07634e;
+  text-decoration: underline;
+}
+.panel button,
+.trip button {
+  background: #10624e;
+  color: white;
+  border: 0;
+  border-radius: 10px;
+  padding: 10px 14px;
+  min-height: 44px;
+  cursor: pointer;
+}
+.panel button:disabled,
+.trip button:disabled {
+  opacity: 0.55;
+}

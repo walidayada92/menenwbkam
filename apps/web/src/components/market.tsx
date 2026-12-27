@@ -4,6 +4,10 @@ import { Quantity, type Controls } from "./cart";
 import { sectionName } from "./sections";
 import { departments, groupOf, illustration, normalize } from "./departments";
 export type Item = {
+  trip?: string;
+  assigned?: boolean;
+  done?: boolean;
+  gps?: string;
   id: string;
   title: string;
   section?: string;

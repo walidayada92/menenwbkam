@@ -50,6 +50,16 @@ export class AuthService {
       throw e;
     }
   }
+  async resetDriver(id: string, password: string) {
+    const passwordHash = await bcrypt.hash(password, 12);
+    const result = await prisma.user.updateMany({
+      where: { id, role: 'DELIVERY' },
+      data: { passwordHash, sessionVersion: { increment: 1 } },
+    });
+    if (!result.count)
+      throw new ConflictException('Delivery account unavailable');
+    return { updated: true };
+  }
   async login(email: string, password: string) {
     const user = await prisma.user.findUnique({
       where: { email: email.trim().toLowerCase() },
@@ -57,7 +67,10 @@ export class AuthService {
     if (!user || !(await bcrypt.compare(password, user.passwordHash)))
       throw new UnauthorizedException('Invalid credentials');
     return {
-      access_token: this.jwtService.sign({ sub: user.id }),
+      access_token: this.jwtService.sign({
+        sub: user.id,
+        ...(user.sessionVersion ? { version: user.sessionVersion } : {}),
+      }),
       user: {
         id: user.id,
         name: user.name,

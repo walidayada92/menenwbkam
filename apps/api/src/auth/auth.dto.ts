@@ -37,3 +37,7 @@ export class DeliveryAccount {
   @IsString() @MinLength(10) @IsByteLength(10, 72) password!: string;
   @IsString() @MinLength(2) @MaxLength(100) name!: string;
 }
+
+export class DriverReset {
+  @IsString() @MinLength(10) @IsByteLength(10, 72) password!: string;
+}

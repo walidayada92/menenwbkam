@@ -28,6 +28,9 @@ enum UserRole {
 }
 
 model User {
+  sessionVersion Int @default(0)
+  trips Dispatch[] @relation("Driver")
+  requests Dispatch[] @relation("Recipient")
   egyptAddresses EgyptAddress[]
   egyptDeliveries EgyptDelivery[]
   id              String           @id @default(cuid())
@@ -637,4 +640,18 @@ model EgyptDelivery {
   createdAt DateTime @default(now()) @db.Timestamptz(6)
 
   @@index([buyerId, createdAt], map: "EgyptDelivery_sellerId_createdAt_idx")
+}
+
+model Dispatch {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  buyerId String
+  buyer User @relation("Recipient", fields: [buyerId], references: [id], onDelete: Cascade)
+  orderId String @db.Uuid
+  driverId String?
+  driver User? @relation("Driver", fields: [driverId], references: [id], onDelete: NoAction)
+  completedAt DateTime? @db.Timestamptz
+  pin String?
+  seenAt DateTime? @db.Timestamptz
+  @@unique([buyerId, orderId])
+  @@index([driverId])
 }

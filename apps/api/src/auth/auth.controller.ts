@@ -1,11 +1,12 @@
 import { Roles } from './roles.decorator';
-import { DeliveryAccount } from './auth.dto';
+import { DeliveryAccount, DriverReset } from './auth.dto';
 import {
   Controller,
   Post,
   Body,
   Get,
   Put,
+  Param,
   UseGuards,
   Req,
 } from '@nestjs/common';
@@ -23,6 +24,12 @@ export class AuthController {
   @Post('delivery-account')
   driver(@Body() body: DeliveryAccount) {
     return this.authService.createDelivery(body);
+  }
+  @UseGuards(RolesGuard)
+  @Roles('ADMIN')
+  @Post('delivery-account/:id/reset')
+  reset(@Param('id') id: string, @Body() body: DriverReset) {
+    return this.authService.resetDriver(id, body.password);
   }
   @Post('login') login(@Body() body: LoginDto) {
     return this.authService.login(body.email, body.password);

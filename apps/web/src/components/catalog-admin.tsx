@@ -1,4 +1,5 @@
 "use client";
+import { Drivers } from "./drivers";
 import { useState, useEffect, useRef } from "react";
 import { api, ApiError } from "@/lib/api";
 import { groupOf, illustration, normalize } from "./departments";
@@ -54,6 +55,7 @@ export function CatalogAdmin({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
+  const [revision, bump] = useState(0);
   const [mode, setMode] = useState<"add" | "driver" | "remove">("add");
   const [selected, select] = useState<Product>();
   const panel = useRef<HTMLDialogElement>(null);
@@ -143,6 +145,7 @@ export function CatalogAdmin({
           {t("إنشاء حساب توصيل", "Create delivery account")}
         </button>
       </div>
+      <Drivers ar={ar} revision={revision} />
       <div className="tools">
         <input
           type="search"
@@ -298,6 +301,7 @@ export function CatalogAdmin({
                   method: "POST",
                   body: JSON.stringify(data),
                 });
+                bump((n) => n + 1);
                 setMessage(
                   t("تم إنشاء حساب التوصيل.", "Delivery account created."),
                 );
