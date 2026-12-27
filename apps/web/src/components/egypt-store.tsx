@@ -1,4 +1,5 @@
 "use client";
+import { CourierLoader } from "./courier-loader";
 import { Trip } from "./trip";
 import { useCallback, useRef, useEffect, useState } from "react";
 import { CatalogAdmin, type Product } from "./catalog-admin";
@@ -13,6 +14,7 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
   const [role, setRole] = useState("");
   const [items, setItems] = useState<Item[]>([]);
   const [phase, setPhase] = useState("loading");
+  const finishLoading = useCallback(() => setPhase("ready"), []);
   const [attempt, retry] = useState(0);
   const [sharing, setSharing] = useState("");
   const sequence = useRef(0);
@@ -69,7 +71,7 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
         const data = await api<Item[]>("egypt/" + route);
         if (active) {
           setItems(data);
-          setPhase("ready");
+          setPhase(route === "deliveries" ? "ready" : "arriving");
         }
       })
       .catch((err) => {
@@ -169,7 +171,15 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
             : t("منتجات البقالة", "Grocery products")}
         </h1>
       )}
-      {phase === "loading" && (
+      {(phase === "arriving" ||
+        (phase === "loading" && !history && !orders)) && (
+        <CourierLoader
+          ar={ar}
+          loaded={phase === "arriving"}
+          onFinish={finishLoading}
+        />
+      )}
+      {phase === "loading" && (history || orders) && (
         <p role="status">{t("جارٍ التحميل…", "Loading…")}</p>
       )}
       {phase === "failed" && (
@@ -200,7 +210,7 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
           {error}
         </p>
       )}
-      {role === "BUYER" && !orders && items.length > 0 && (
+      {phase === "ready" && role === "BUYER" && !orders && items.length > 0 && (
         <Shopping key={buyer} buyer={buyer} items={items} ar={ar} />
       )}
       {history && (

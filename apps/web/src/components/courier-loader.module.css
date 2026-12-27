@@ -1,0 +1,76 @@
+.loader {
+  width: min(90%, 420px);
+  margin: clamp(40px, 12vh, 120px) auto;
+  text-align: center;
+  font-weight: 700;
+  color: #10624e;
+}
+.track {
+  --distance: 0%;
+  position: relative;
+  margin: 0 46px 20px;
+  height: 76px;
+}
+.track:before,
+.route {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 5px;
+  border-radius: 5px;
+  background: #d5e7df;
+  width: 100%;
+}
+.route {
+  width: var(--distance);
+  background: #00966c;
+}
+.track:after {
+  content: "";
+  position: absolute;
+  right: -5px;
+  bottom: -3px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #ffa524;
+}
+.loader[dir="rtl"] .track {
+  transform: scaleX(-1);
+}
+.bike {
+  position: absolute;
+  bottom: 3px;
+  left: var(--distance);
+  width: 88px;
+  height: 65px;
+  transform: translateX(-50%);
+}
+.spokes {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: spin 0.55s linear infinite;
+}
+.rider {
+  animation: bounce 0.45s ease-in-out alternate infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes bounce {
+  to {
+    transform: translateY(-1.5px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .spokes,
+  .rider {
+    animation: none;
+  }
+  .track {
+    --distance: 50%;
+  }
+}
