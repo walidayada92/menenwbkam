@@ -139,7 +139,7 @@ export function PinMap({
           )}
         </small>
       )}
-      {point && <bdi dir="ltr">{point}</bdi>}
+      {point && <span>{t("تم تحديد الموقع", "Location selected")}</span>}
       <button
         className="proceed"
         disabled={!point || locating}

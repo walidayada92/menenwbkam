@@ -1,6 +1,8 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { CourierLoader } from "./courier-loader";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
+import { summary, legacyPin } from "./delivery-address";
 import { PinMap } from "./pin-map";
 
 export type Destination = {
@@ -27,8 +29,12 @@ export function AddressPicker({
   const t = (a: string, e: string) => (ar ? a : e);
   const dialog = useRef<HTMLDialogElement>(null);
   const [addresses, setAddresses] = useState<Saved[]>([]);
-  const [view, setView] = useState<"loading" | "list" | "edit" | "map">(
-    "loading",
+  const [view, setView] = useState<
+    "loading" | "arriving" | "list" | "edit" | "map"
+  >("loading");
+  const finishLoading = useCallback(
+    () => setView(current || !addresses.length ? "edit" : "list"),
+    [current, addresses],
   );
   const [draft, setDraft] = useState<Destination>(current ?? empty);
   const [save, setSave] = useState(false);
@@ -45,7 +51,7 @@ export function AddressPicker({
       .then((rows) => {
         if (!active) return;
         setAddresses(rows);
-        setView(current || !rows.length ? "edit" : "list");
+        setView("arriving");
       })
       .catch(() => {
         if (active) {
@@ -64,8 +70,8 @@ export function AddressPicker({
   function edit(value: Destination) {
     setDraft({
       customerPhone: value.customerPhone,
-      location: value.location,
-      mapPin: value.mapPin || "",
+      location: legacyPin(value.location) ? "" : value.location,
+      mapPin: value.mapPin || legacyPin(value.location),
     });
     setError("");
     setRemove("");
@@ -96,12 +102,12 @@ export function AddressPicker({
           "Enter a valid Egyptian mobile number.",
         ),
       );
-    const location = draft.location.trim() || draft.mapPin || "";
-    if (location.length < 3)
+    const location = draft.location.trim();
+    if (location.length < 3 || !summary(location))
       return setError(
         t(
-          "اكتب العنوان أو حدد الموقع على الخريطة.",
-          "Enter an address or select a map pin.",
+          "اكتب اسم الشارع أو المنطقة أو علامة مميزة للمندوب.",
+          "Enter a street, area or nearby landmark for the driver.",
         ),
       );
     const address = {
@@ -163,8 +169,12 @@ export function AddressPicker({
         </button>
       </div>
       <div className="address-body">
-        {view === "loading" && (
-          <p role="status">{t("جارٍ تحميل العناوين…", "Loading addresses…")}</p>
+        {(view === "loading" || view === "arriving") && (
+          <CourierLoader
+            ar={ar}
+            loaded={view === "arriving"}
+            onFinish={finishLoading}
+          />
         )}
         {view === "list" && (
           <>
@@ -198,7 +208,10 @@ export function AddressPicker({
                   onClick={() => edit(row)}
                 >
                   <bdi dir="ltr">{row.customerPhone}</bdi>
-                  <span dir="auto">{row.location}</span>
+                  <span dir="auto">
+                    {summary(row.location) ||
+                      t("أضف وصف العنوان", "Add address details")}
+                  </span>
                   <small>
                     {row.mapPin
                       ? t("عرض العنوان والدبوس", "Review address and pin")
@@ -274,9 +287,13 @@ export function AddressPicker({
               />
             </label>
             <label>
-              {t("العنوان أو رابط الخريطة", "Address or map link")}
+              {t(
+                "الشارع أو المنطقة أو علامة مميزة (مطلوب)",
+                "Street, area or landmark (required)",
+              )}
               <textarea
                 dir="auto"
+                required
                 rows={2}
                 maxLength={500}
                 disabled={busy}
@@ -308,7 +325,7 @@ export function AddressPicker({
             </button>
             {draft.mapPin && (
               <div className="actions">
-                <bdi dir="ltr">{draft.mapPin}</bdi>
+                <span>{t("تم تحديد الموقع", "Map pin selected")}</span>
                 <button
                   disabled={busy}
                   className="remove-item"

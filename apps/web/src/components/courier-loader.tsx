@@ -1,14 +1,16 @@
+"use client";
 import { useEffect, useRef } from "react";
 import styles from "./courier-loader.module.css";
 
+function idle() {}
 export function CourierLoader({
   ar,
-  loaded,
-  onFinish,
+  loaded = false,
+  onFinish = idle,
 }: {
   ar: boolean;
-  loaded: boolean;
-  onFinish: () => void;
+  loaded?: boolean;
+  onFinish?: () => void;
 }) {
   const track = useRef<HTMLDivElement>(null);
   const progress = useRef(0);
@@ -91,7 +93,7 @@ export function CourierLoader({
           </g>
         </svg>
       </div>
-      <span>{ar ? "جارٍ تحميل المنتجات…" : "Loading products…"}</span>
+      <span>{ar ? "جارٍ التحميل…" : "Loading…"}</span>
     </div>
   );
 }

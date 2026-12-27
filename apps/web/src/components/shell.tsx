@@ -58,7 +58,7 @@ export function Shell({
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M4 3h16v19l-4-2-4 2-4-2-4 2zM8 9h8M8 14h5" />
           </svg>
-          {ar ? "طلبات التوصيل" : "Delivery orders"}
+          {ar ? "الطلبات" : "Orders"}
         </Link>
       </nav>
     </>

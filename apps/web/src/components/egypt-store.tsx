@@ -1,5 +1,6 @@
 "use client";
 import { CourierLoader } from "./courier-loader";
+import { DeliveryAddress } from "./delivery-address";
 import { Trip } from "./trip";
 import { useCallback, useRef, useEffect, useState } from "react";
 import { CatalogAdmin, type Product } from "./catalog-admin";
@@ -14,7 +15,10 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
   const [role, setRole] = useState("");
   const [items, setItems] = useState<Item[]>([]);
   const [phase, setPhase] = useState("loading");
-  const finishLoading = useCallback(() => setPhase("ready"), []);
+  const finishLoading = useCallback(
+    () => setPhase((current) => (current === "show-login" ? "login" : "ready")),
+    [],
+  );
   const [attempt, retry] = useState(0);
   const [sharing, setSharing] = useState("");
   const sequence = useRef(0);
@@ -71,14 +75,14 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
         const data = await api<Item[]>("egypt/" + route);
         if (active) {
           setItems(data);
-          setPhase(route === "deliveries" ? "ready" : "arriving");
+          setPhase("arriving");
         }
       })
       .catch((err) => {
         if (active)
           setPhase(
             err instanceof ApiError && [401, 403].includes(err.status)
-              ? "login"
+              ? "show-login"
               : "failed",
           );
       });
@@ -86,6 +90,14 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
       active = false;
     };
   }, [orders, attempt, ar]);
+  if (phase === "loading" || phase === "arriving" || phase === "show-login")
+    return (
+      <CourierLoader
+        ar={ar}
+        loaded={phase !== "loading"}
+        onFinish={finishLoading}
+      />
+    );
   if (phase === "login")
     return (
       <div className="signin">
@@ -167,20 +179,9 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
       {!admin && (history || phase !== "ready" || !items.length) && (
         <h1>
           {history
-            ? t("طلبات التوصيل", "Delivery orders")
+            ? t("الطلبات", "Orders")
             : t("منتجات البقالة", "Grocery products")}
         </h1>
-      )}
-      {(phase === "arriving" ||
-        (phase === "loading" && !history && !orders)) && (
-        <CourierLoader
-          ar={ar}
-          loaded={phase === "arriving"}
-          onFinish={finishLoading}
-        />
-      )}
-      {phase === "loading" && (history || orders) && (
-        <p role="status">{t("جارٍ التحميل…", "Loading…")}</p>
       )}
       {phase === "failed" && (
         <p role="alert">
@@ -198,7 +199,7 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
       {!admin && phase === "ready" && !items.length && (
         <p>
           {history
-            ? t("لا توجد طلبات توصيل بعد.", "No delivery orders yet.")
+            ? t("لا توجد طلبات بعد.", "No orders yet.")
             : t(
                 "لا توجد منتجات في الكتالوج بعد.",
                 "The catalog has no products yet.",
@@ -234,46 +235,11 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
                     {item.customerPhone}
                   </a>
                 )}
-                {item.mapPin ? (
-                  <>
-                    {item.location !== item.mapPin && (
-                      <span dir="auto">{item.location}</span>
-                    )}
-                    <a
-                      href={
-                        "https://www.google.com/maps/search/?api=1&query=" +
-                        encodeURIComponent(item.mapPin)
-                      }
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {t("فتح الموقع على الخريطة", "Open pin in Maps")}
-                    </a>
-                  </>
-                ) : item.location ? (
-                  <a
-                    href={
-                      /^https:\/\/(?:maps\.app\.goo\.gl\/|(?:www\.)?google\.com\/maps\/|maps\.google\.com\/|goo\.gl\/maps\/)/i.test(
-                        item.location,
-                      )
-                        ? item.location
-                        : "https://www.google.com/maps/search/?api=1&query=" +
-                          encodeURIComponent(item.location)
-                    }
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    dir="auto"
-                  >
-                    {item.location}
-                  </a>
-                ) : (
-                  <small>
-                    {t(
-                      "طلب سابق بدون بيانات التوصيل",
-                      "Older order without delivery details",
-                    )}
-                  </small>
-                )}
+                <DeliveryAddress
+                  ar={ar}
+                  location={item.location}
+                  mapPin={item.mapPin}
+                />
               </div>
               {(item.lines ?? [{ title: item.title, quantity: 1 }]).map(
                 (line, i) => (

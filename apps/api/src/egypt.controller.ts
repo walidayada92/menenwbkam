@@ -48,6 +48,9 @@ class Address {
   @IsString()
   @MinLength(3)
   @MaxLength(500)
+  @Matches(/(?:^|\s)(?!(?:https?:\/\/|www\.))\S*\p{L}{2}/iu, {
+    message: 'Enter a street, area or landmark for the driver.',
+  })
   location!: string;
   @IsOptional()
   @IsString()
