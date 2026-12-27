@@ -402,7 +402,7 @@ export function CatalogAdmin({
               </label>
               <label className="toggle">
                 <input type="checkbox" name="enabled" defaultChecked />
-                {t("إظهار للتجار", "Visible to sellers")}
+                {t("إظهار للمشترين", "Visible to buyers")}
               </label>
             </>
           )}

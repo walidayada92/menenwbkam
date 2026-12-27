@@ -6,8 +6,8 @@ describe('Registration validation', () => {
   it('rejects admin roles, invalid email and short passwords', async () => {
     const errors = await validate(
       plainToInstance(RegisterDto, {
-        name: 'Test Shopper',
-        phone: '+966512345678',
+        name: 'Test Buyer',
+        phone: '+201000000000',
         email: 'bad',
         password: 'short',
         role: 'ADMIN',
@@ -19,14 +19,14 @@ describe('Registration validation', () => {
       'role',
     ]);
   });
-  it('defaults new accounts to shopper', async () => {
+  it('defaults new accounts to buyer', async () => {
     const dto = plainToInstance(RegisterDto, {
-      name: 'Test Shopper',
-      phone: '+966512345678',
+      name: 'Test Buyer',
+      phone: '+201000000000',
       email: 'a@example.com',
       password: 'long-password',
     });
     expect(await validate(dto)).toEqual([]);
-    expect(dto.role).toBe('SHOPPER');
+    expect(dto.role).toBe('BUYER');
   });
 });

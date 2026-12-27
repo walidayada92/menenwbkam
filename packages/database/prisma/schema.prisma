@@ -20,6 +20,7 @@ datasource db {
 }
 
 enum UserRole {
+  BUYER
   SHOPPER
   SELLER
   ADMIN
@@ -34,7 +35,7 @@ model User {
   name            String?
   phone           String?          @unique
   passwordHash    String
-  role            UserRole         @default(SHOPPER)
+  role            UserRole         @default(BUYER)
   isVerified      Boolean          @default(false)
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
@@ -610,13 +611,13 @@ model EgyptProduct {
 
 model EgyptAddress {
   id            String @id @default(uuid()) @db.Uuid
-  sellerId      String
-  seller        User @relation(fields:[sellerId], references:[id], onDelete:Cascade)
+  buyerId      String @map("sellerId")
+  buyer User @relation(fields:[buyerId], references:[id], onDelete:Cascade)
   customerPhone String
   location      String
   mapPin        String @default("")
   createdAt     DateTime @default(now()) @db.Timestamptz(6)
-  @@unique([sellerId, customerPhone, location, mapPin])
+  @@unique([buyerId, customerPhone, location, mapPin], map: "EgyptAddress_sellerId_customerPhone_location_mapPin_key")
 }
 
 model EgyptDelivery {
@@ -625,15 +626,15 @@ model EgyptDelivery {
   location String?
   orderId String? @db.Uuid
   quantity Int @default(1)
-  @@unique([sellerId, orderId, productId])
+  @@unique([buyerId, orderId, productId], map: "EgyptDelivery_sellerId_orderId_productId_key")
   id        String @id @db.Uuid
-  sellerId  String
+  buyerId  String @map("sellerId")
   productId String
-  seller    User @relation(fields: [sellerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  buyer User @relation(fields: [buyerId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   product   EgyptProduct @relation(fields: [productId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   title     String
   price     Decimal? @db.Decimal(14,2)
   createdAt DateTime @default(now()) @db.Timestamptz(6)
 
-  @@index([sellerId, createdAt], map: "EgyptDelivery_sellerId_createdAt_idx")
+  @@index([buyerId, createdAt], map: "EgyptDelivery_sellerId_createdAt_idx")
 }

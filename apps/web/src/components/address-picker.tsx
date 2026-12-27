@@ -150,7 +150,7 @@ export function AddressPicker({
       <div className="cart-head">
         <h2 id="address-heading">
           {view === "map"
-            ? t("حدد موقع العميل", "Pin the location")
+            ? t("حدد موقع التوصيل", "Pin the location")
             : t("عنوان التوصيل", "Delivery address")}
         </h2>
         <button
@@ -258,7 +258,7 @@ export function AddressPicker({
               </button>
             )}
             <label>
-              {t("رقم موبايل العميل", "Customer mobile number")}
+              {t("رقم الموبايل للتوصيل", "Delivery mobile number")}
               <input
                 type="tel"
                 dir="ltr"

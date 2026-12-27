@@ -8,7 +8,7 @@ import { Welcome, type Item } from "./market";
 export function Store({ locale, orders }: { locale: string; orders: boolean }) {
   const ar = locale === "ar";
   const t = (arabic: string, english: string) => (ar ? arabic : english);
-  const [seller, setSeller] = useState("");
+  const [buyer, setBuyer] = useState("");
   const [role, setRole] = useState("");
   const [items, setItems] = useState<Item[]>([]);
   const [phase, setPhase] = useState("loading");
@@ -21,13 +21,13 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
     api<{ id: string; role: string }>("auth/me")
       .then(async (user) => {
         if (!active) return;
-        if (!["SELLER", "ADMIN", "DELIVERY"].includes(user.role)) {
+        if (!["BUYER", "ADMIN", "DELIVERY"].includes(user.role)) {
           setPhase("login");
           setError(ar ? "هذا الحساب غير مدعوم." : "Unsupported account.");
           return;
         }
         setRole(user.role);
-        setSeller(user.id);
+        setBuyer(user.id);
         const route =
           user.role === "ADMIN"
             ? "admin/products"
@@ -70,7 +70,7 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
                   body: JSON.stringify(Object.fromEntries(data)),
                 },
               );
-              if (["SELLER", "ADMIN", "DELIVERY"].includes(user.role))
+              if (["BUYER", "ADMIN", "DELIVERY"].includes(user.role))
                 retry((n) => n + 1);
               else setError(t("هذا الحساب غير مدعوم.", "Unsupported account."));
             } catch {
@@ -99,10 +99,10 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
         </form>
       </div>
     );
-  const history = role === "DELIVERY" || (role === "SELLER" && orders);
+  const history = role === "DELIVERY" || (role === "BUYER" && orders);
   const admin = role === "ADMIN";
   return (
-    <div className={role === "SELLER" ? "seller-view" : "staff-view"}>
+    <div className={role === "BUYER" ? "buyer-view" : "staff-view"}>
       {role && (
         <div className="session">
           <strong>
@@ -110,13 +110,13 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
               ? t("المدير", "Admin")
               : role === "DELIVERY"
                 ? t("مندوب التوصيل", "Delivery")
-                : t("التاجر", "Seller")}
+                : t("المشتري", "Buyer")}
           </strong>
           <button
             onClick={async () => {
               try {
                 await api("session", { method: "DELETE" });
-                sessionStorage.removeItem("egypt-basket:" + seller);
+                sessionStorage.removeItem("egypt-basket:" + buyer);
                 window.location.replace("/" + locale);
               } catch {
                 setError(t("تعذر تسجيل الخروج", "Sign-out failed"));
@@ -168,8 +168,8 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
           {error}
         </p>
       )}
-      {role === "SELLER" && !orders && items.length > 0 && (
-        <Shopping key={seller} seller={seller} items={items} ar={ar} />
+      {role === "BUYER" && !orders && items.length > 0 && (
+        <Shopping key={buyer} buyer={buyer} items={items} ar={ar} />
       )}
       {history && (
         <section className="orders">

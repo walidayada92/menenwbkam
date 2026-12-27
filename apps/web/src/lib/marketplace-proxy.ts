@@ -104,25 +104,6 @@ export async function marketplaceProxy(
       response.cookies.set("mw_store", "", { path: "/", maxAge: 0 });
       return response;
     }
-    if (
-      upstream.ok &&
-      ["seller/workspaces", "seller/workspaces/select"].includes(path.join("/"))
-    ) {
-      const data = await upstream.json();
-      const selected =
-        path.join("/") === "seller/workspaces"
-          ? data.selectedId
-          : data.sellerId;
-      const response = NextResponse.json(data);
-      response.cookies.set("mw_store", selected || "", {
-        httpOnly: true,
-        sameSite: "lax",
-        secure: process.env.NODE_ENV === "production",
-        path: "/",
-        maxAge: selected ? 86400 : 0,
-      });
-      return response;
-    }
     const response = new NextResponse(upstream.body, {
       status: upstream.status,
       headers: {

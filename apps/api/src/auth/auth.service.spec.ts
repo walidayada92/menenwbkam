@@ -14,12 +14,12 @@ describe('Authentication', () => {
   const jwt = { sign: vi.fn(() => 'token') };
   const service = new AuthService(jwt as unknown as JwtService);
   beforeEach(() => vi.clearAllMocks());
-  it('rejects public admin registration', async () => {
+  it.each(['ADMIN', 'DELIVERY', 'SELLER', 'SHOPPER'])('rejects public %s registration', async (role) => {
     await expect(
       service.register({
         email: 'a@example.com',
         password: 'long-password',
-        role: 'ADMIN',
+        role,
       } as never),
     ).rejects.toThrow();
     expect(create).not.toHaveBeenCalled();
@@ -28,14 +28,15 @@ describe('Authentication', () => {
     vi.mocked(create).mockResolvedValue({
       id: 'u',
       email: 'a@example.com',
-      role: 'SELLER',
+      role: 'BUYER',
     } as never);
     const result = await service.register({
       email: 'A@example.com',
       password: 'long-password',
-      role: 'SELLER',
+      role: 'BUYER',
     });
     const args = vi.mocked(create).mock.calls[0][0];
+    expect(args.data.role).toBe("BUYER");
     expect(args.select).toEqual({ id: true, email: true, role: true });
     expect(args.data.email).toBe('a@example.com');
     expect(
@@ -53,34 +54,34 @@ describe('Authentication', () => {
     vi.mocked(findUnique).mockResolvedValue({
       id: 'u',
       email: 'a@example.com',
-      role: 'SELLER',
+      role: 'BUYER',
       passwordHash: await bcrypt.hash('long-password', 4),
     } as never);
     await expect(
       service.login('A@example.com', 'long-password'),
     ).resolves.toMatchObject({
       access_token: 'token',
-      user: { id: 'u', role: 'SELLER' },
+      user: { id: 'u', role: 'BUYER' },
     });
     expect(jwt.sign).toHaveBeenCalledWith({ sub: 'u' });
   });
   it('returns saved account details after signing back in without exposing the password hash', async () => {
     findUnique.mockResolvedValue({
       id: 'u',
-      name: 'Shopper Name',
+      name: 'Buyer Name',
       email: 'a@example.com',
-      phone: '+966512345678',
-      role: 'SHOPPER',
+      phone: '+201000000000',
+      role: 'BUYER',
       isVerified: true,
       createdAt: new Date('2026-01-01T00:00:00Z'),
       passwordHash: await bcrypt.hash('long-password', 4),
     });
     const result = await service.login('a@example.com', 'long-password');
     expect(result.user).toMatchObject({
-      name: 'Shopper Name',
-      phone: '+966512345678',
+      name: 'Buyer Name',
+      phone: '+201000000000',
       email: 'a@example.com',
-      role: 'SHOPPER',
+      role: 'BUYER',
       isVerified: true,
     });
     expect(result.user).not.toHaveProperty('passwordHash');

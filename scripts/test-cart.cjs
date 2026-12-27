@@ -12,12 +12,14 @@ async function run(){
 const c=new Client({connectionString:url.href});
 await c.connect();
 try{
-await c.query(`CREATE TYPE "UserRole" AS ENUM ('ADMIN','SELLER'); CREATE TABLE "User"(id text primary key)`);
-for(const migration of ["20261216000000_egypt_delivery","20261216010000_optional_catalog_prices","20261224000000_egypt_cart","20261224010000_egypt_roles","20261224020000_egypt_addresses"]){
+await c.query(`CREATE TYPE "UserRole" AS ENUM ('ADMIN','SELLER','SHOPPER'); CREATE TABLE "User"(id text primary key, role "UserRole" NOT NULL DEFAULT 'SELLER', "updatedAt" timestamptz DEFAULT now()); INSERT INTO "User"(id) VALUES ('a'),('b')`);
+for(const migration of ["20261216000000_egypt_delivery","20261216010000_optional_catalog_prices","20261224000000_egypt_cart","20261224010000_egypt_roles","20261224020000_egypt_addresses","20261224030000_buyer_role","20261224030100_buyer_accounts"]){
 await c.query(readFileSync("packages/database/prisma/migrations/"+migration+"/migration.sql","utf8"));
 }
-await c.query(`INSERT INTO "User" VALUES ('a'),('b');
-INSERT INTO "EgyptProduct"(id,title,section,source) VALUES ('1','Bread','Food','{}'),('2','Milk','Food','{}')`);
+assert.equal((await c.query(`SELECT * FROM "User" WHERE role='BUYER'`)).rowCount,2);
+assert.equal((await c.query(`INSERT INTO "User"(id) VALUES ('new') RETURNING role`)).rows[0].role,'BUYER');
+await assert.rejects(c.query(`INSERT INTO "User"(id,role) VALUES ('bad','SELLER')`),e=>e.code==='23514');
+await c.query(`INSERT INTO "EgyptProduct"(id,title,section,source) VALUES ('1','Bread','Food','{}'),('2','Milk','Food','{}')`);
 const api=new EgyptController(),req={user:{sub:"a"}};
 const address={customerPhone:"01000000000",location:"Test address",mapPin:"30.044400,31.235700"};
 const saved=await api.saveAddress(req,address);
@@ -50,7 +52,7 @@ await c.query(`UPDATE "EgyptProduct" SET title='خبز',source='{"name":"Bread",
 const history=await api.deliveries(req);
 assert.deepEqual(history[0].lines.find(line=>line.quantity===3),{title:"خبز",alternate:"Bread",quantity:3});
 assert.equal((await c.query(`SELECT title FROM "EgyptDelivery" WHERE "productId"='1'`)).rows[0].title,"Bread");
-console.log("Cart transaction, retries, rollback, quantities, seller isolation and price checks passed");
+console.log("Cart transaction, retries, rollback, quantities, buyer isolation and price checks passed");
 }finally{await c.end();await prisma.$disconnect()}
 }
 run().catch(e=>{console.error(e);process.exitCode=1})

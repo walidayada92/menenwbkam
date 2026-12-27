@@ -12,7 +12,7 @@ import { RegisterDto, UserProfileDto } from './auth.dto';
 export class AuthService {
   constructor(private jwtService: JwtService) {}
   async register(data: RegisterDto) {
-    if (!['SHOPPER', 'SELLER'].includes(data.role))
+    if (data.role !== 'BUYER')
       throw new UnauthorizedException('Invalid registration role');
     const passwordHash = await bcrypt.hash(data.password, 12);
     try {
@@ -22,7 +22,7 @@ export class AuthService {
           email: data.email.trim().toLowerCase(),
           phone: data.phone?.trim() || null,
           passwordHash,
-          role: data.role,
+          role: 'BUYER',
         },
         select: { id: true, email: true, role: true },
       });

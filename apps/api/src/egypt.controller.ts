@@ -67,11 +67,11 @@ class Checkout extends Address {
 
 @Controller('egypt')
 @UseGuards(RolesGuard)
-@Roles('SELLER')
+@Roles('BUYER')
 export class EgyptController {
   @Get('addresses') addresses(@Req() req: AuthRequest) {
     return prisma.egyptAddress.findMany({
-      where: { sellerId: req.user.sub },
+      where: { buyerId: req.user.sub },
       select: { id: true, customerPhone: true, location: true, mapPin: true },
       orderBy: { createdAt: 'desc' },
     });
@@ -81,13 +81,13 @@ export class EgyptController {
     @Body() body: Address,
   ) {
     const address = {
-      sellerId: req.user.sub,
+      buyerId: req.user.sub,
       customerPhone: body.customerPhone,
       location: body.location,
       mapPin: body.mapPin ?? '',
     };
     return prisma.egyptAddress.upsert({
-      where: { sellerId_customerPhone_location_mapPin: address },
+      where: { buyerId_customerPhone_location_mapPin: address },
       create: address,
       update: {},
       select: { id: true, customerPhone: true, location: true, mapPin: true },
@@ -98,7 +98,7 @@ export class EgyptController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     const result = await prisma.egyptAddress.deleteMany({
-      where: { sellerId: req.user.sub, id },
+      where: { buyerId: req.user.sub, id },
     });
     if (!result.count) throw new NotFoundException();
     return { id };
@@ -108,7 +108,7 @@ export class EgyptController {
     return prisma.$queryRaw`SELECT id, section, title, image, source->>'altname' AS alternate, source->>'barcode' AS barcode FROM "EgyptProduct" WHERE enabled AND "deletedAt" IS NULL ORDER BY section, title, id`;
   }
 
-  @Roles('SELLER', 'DELIVERY') @Get('deliveries') deliveries(
+  @Roles('BUYER', 'DELIVERY') @Get('deliveries') deliveries(
     @Req() req: AuthRequest,
   ) {
     // Localize matching snapshots without replacing a historical product with a renamed one.
@@ -128,10 +128,10 @@ export class EgyptController {
   }
 
   @Post('checkout') checkout(@Req() req: AuthRequest, @Body() body: Checkout) {
-    const seller = req.user.sub;
+    const buyer = req.user.sub;
     return prisma.$transaction(async (tx) => {
       // Serialize retries of the same checkout, including requests from a refreshed tab.
-      await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${seller + body.id.toLowerCase()}, 0))`;
+      await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${buyer + body.id.toLowerCase()}, 0))`;
       const saved = await tx.$queryRaw<
         (CartLine & {
           customerPhone: string;
@@ -139,7 +139,7 @@ export class EgyptController {
           mapPin: string | null;
         })[]
       >`SELECT "productId", quantity, "customerPhone", location,"mapPin" FROM "EgyptDelivery"
-        WHERE "sellerId"=${seller} AND "orderId"=${body.id}::uuid`;
+        WHERE "sellerId"=${buyer} AND "orderId"=${body.id}::uuid`;
       if (saved.length) {
         const quantities = new Map(
           saved.map((row) => [row.productId, row.quantity]),
@@ -157,7 +157,7 @@ export class EgyptController {
       } else {
         const count =
           await tx.$executeRaw`INSERT INTO "EgyptDelivery" (id,"orderId","sellerId","productId",title,quantity,"customerPhone",location,"mapPin")
-          SELECT gen_random_uuid(), ${body.id}::uuid, ${seller}, p.id, p.title, line.quantity, ${body.customerPhone}, ${body.location}, ${body.mapPin ?? null}
+          SELECT gen_random_uuid(), ${body.id}::uuid, ${buyer}, p.id, p.title, line.quantity, ${body.customerPhone}, ${body.location}, ${body.mapPin ?? null}
           FROM jsonb_to_recordset(${JSON.stringify(body.items)}::jsonb) AS line("productId" text,quantity integer)
           JOIN "EgyptProduct" p ON p.id=line."productId" AND p.enabled AND p."deletedAt" IS NULL`;
         if (count !== body.items.length) throw new NotFoundException();

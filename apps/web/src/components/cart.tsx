@@ -51,15 +51,15 @@ export function Quantity({ item, cart }: { item: Item; cart: Controls }) {
 export function Shopping({
   items,
   ar,
-  seller,
+  buyer,
 }: {
   items: Item[];
   ar: boolean;
-  seller: string;
+  buyer: string;
 }) {
   const t = (a: string, e: string) => (ar ? a : e);
   const router = useRouter();
-  const key = "egypt-basket:" + seller;
+  const key = "egypt-basket:" + buyer;
   const [basket, setBasket] = useState<Basket>(() => {
     try {
       const saved = JSON.parse(

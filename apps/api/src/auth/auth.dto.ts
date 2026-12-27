@@ -13,7 +13,7 @@ export class RegisterDto {
   @IsEmail() @MaxLength(254) email!: string;
   @IsString() @Matches(/^\+?[0-9]{8,15}$/) phone!: string;
   @IsString() @MinLength(10) @IsByteLength(10, 72) password!: string;
-  @IsIn(['SHOPPER', 'SELLER']) role: 'SHOPPER' | 'SELLER' = 'SHOPPER';
+  @IsIn(['BUYER']) role: 'BUYER' = 'BUYER';
 }
 export class LoginDto {
   @IsEmail() @MaxLength(254) email!: string;

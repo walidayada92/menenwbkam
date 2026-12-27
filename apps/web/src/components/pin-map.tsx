@@ -99,8 +99,8 @@ export function PinMap({
     <div className="pin-editor">
       <p>
         {t(
-          "حرّك الخريطة أو اضغط لتحديد مكان العميل تحت الدبوس.",
-          "Move the map or tap to position the pin at the customer's location.",
+          "حرّك الخريطة أو اضغط لتحديد مكان التوصيل تحت الدبوس.",
+          "Move the map or tap to position the pin at your delivery location.",
         )}
       </p>
       <button className="gps" disabled={!ready || locating} onClick={locate}>
