@@ -17,3 +17,5 @@ assert.equal(groupOf("مياه").en, "Drinks");
 assert.equal(groupOf("General").en, "More essentials");
 assert.equal(normalize("أرز ١٢٣"), "ارز 123");
 console.log("Egypt routes, sections and search checks passed");
+
+await import("./test-menouf-salla.mjs");

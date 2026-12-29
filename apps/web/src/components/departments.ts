@@ -1,5 +1,19 @@
 export const departments = [
   {
+    ar: "مطاعم منوف",
+    en: "Menouf restaurants",
+    icon: "🍽️",
+    color: "#ffe4d1",
+    pattern: /^مطاعم منوف — /,
+  },
+  {
+    ar: "مخابز وحلواني منوف",
+    en: "Menouf bakeries & desserts",
+    icon: "🥐",
+    color: "#fff0d4",
+    pattern: /^مخابز وحلواني منوف — /,
+  },
+  {
     ar: "خضار وفاكهة",
     en: "Fresh produce",
     icon: "🥬",
