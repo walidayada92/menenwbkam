@@ -36,18 +36,18 @@ export function Welcome({
   return (
     <div className="welcome">
       <div>
-        <span>{ar ? "بقالة مصرية" : "Egyptian groceries"}</span>
+        <span>{ar ? "طلبات وتوصيل في منوف" : "Local delivery in Menouf"}</span>
         <h1>
-          {ar ? "كل طلباتك في مكان واحد" : "Your grocery run, in one place"}
+          {ar ? "طلباتك من المطاعم والبقالة في مكان واحد" : "Food and groceries in one place"}
         </h1>
         <p>
           {login
             ? ar
-              ? "سجّل الدخول لتصفح الأقسام وطلب التوصيل."
-              : "Sign in to browse departments and order delivery."
+              ? "تصفح المطاعم والمخابز والحلويات والبقالة وسجّل الدخول لطلب التوصيل."
+              : "Browse local restaurants, bakeries, desserts and groceries. Sign in to order delivery."
             : ar
-              ? "اختار القسم أو ابحث باسم المنتج أو الباركود."
-              : "Browse by department or search by name or barcode."}
+              ? "اختار من المطاعم والمخابز والحلويات والبقالة، أو ابحث عن منتج واطلب التوصيل."
+              : "Browse restaurants, bakeries, desserts and groceries, or search for a product and request delivery."}
         </p>
       </div>
       <div className="bag" aria-hidden="true" />
