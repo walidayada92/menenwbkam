@@ -117,7 +117,7 @@ export class EgyptController {
   }
 
   @Get('products') products() {
-    return prisma.$queryRaw`SELECT id, section, title, image, "soldByWeight", source->>'altname' AS alternate, source->>'barcode' AS barcode FROM "EgyptProduct" WHERE ${listed} ORDER BY section, title, id`;
+    return prisma.$queryRaw`SELECT id, section, title, image, "soldByWeight", "weightStepGrams", source->>'altname' AS alternate, source->>'barcode' AS barcode FROM "EgyptProduct" WHERE ${listed} ORDER BY section, title, id`;
   }
 
   @Roles('ADMIN')
@@ -233,16 +233,17 @@ export class EgyptController {
         )
           throw new ConflictException();
       } else {
-        const products = await tx.$queryRaw<{ id: string; soldByWeight: boolean }[]>`SELECT p.id,p."soldByWeight"
+        const products = await tx.$queryRaw<{ id: string; soldByWeight: boolean; weightStepGrams: number }[]>`SELECT p.id,p."soldByWeight",p."weightStepGrams"
           FROM "EgyptProduct" p
           JOIN jsonb_to_recordset(${JSON.stringify(body.items)}::jsonb) AS line("productId" text) ON p.id=line."productId"
           WHERE ${listed} FOR SHARE OF p`;
         if (products.length !== body.items.length) throw new NotFoundException();
-        const modes = new Map(products.map(p => [p.id, p.soldByWeight]));
+        const modes = new Map(products.map(p => [p.id, p]));
         for (const row of body.items) {
           const grams = row.weightGrams;
-          if (modes.get(row.productId)
-            ? row.quantity !== 1 || grams == null || !Number.isInteger(grams) || grams < 1 || grams > 50000
+          const product = modes.get(row.productId);
+          if (product?.soldByWeight
+            ? row.quantity !== 1 || grams == null || !Number.isInteger(grams) || grams < 1 || grams > 50000 || grams % product.weightStepGrams !== 0
             : grams != null) throw new ConflictException('Invalid sale unit or weight');
         }
         const count =

@@ -600,6 +600,7 @@ model NotificationDelivery {
 
 model EgyptProduct {
   soldByWeight Boolean @default(false)
+  weightStepGrams Int @default(1000)
   enabled Boolean @default(true)
   deletedAt DateTime? @db.Timestamptz(6)
   id         String @id

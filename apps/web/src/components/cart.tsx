@@ -6,8 +6,10 @@ import { api } from "@/lib/api";
 import { Market, type Item } from "./market";
 
 type Basket = { id: string; counts: Record<string, number>; weights: Record<string, number> };
-const presets = [250, 500, 750, 1000, 1500, 2000, 3000, 5000];
 const validWeight = (g: number) => Number.isInteger(g) && g >= 1 && g <= 50000;
+export const weightSteps = [50, 100, 125, 250, 500, 1000, 2000];
+const stepOf = (item: Item) => item.weightStepGrams ?? 1000;
+const validPortion = (item: Item, grams: number) => validWeight(grams) && grams % stepOf(item) === 0;
 export function formatWeight(grams: number, ar: boolean) {
   const kg = grams >= 1000;
   return new Intl.NumberFormat(ar ? "ar-EG" : "en-EG", { maximumFractionDigits: 3 }).format(kg ? grams / 1000 : grams) + (kg ? (ar ? " كجم" : " kg") : (ar ? " جم" : " g"));
@@ -23,44 +25,35 @@ export type Controls = {
 
 function WeightQuantity({ item, cart }: { item: Item; cart: Controls }) {
   const { ar, busy, weights, changeWeight } = cart;
-  const n = weights[item.id] || 0;
+  const step = stepOf(item);
+  const grams = validPortion(item, weights[item.id]) ? weights[item.id] : 0;
+  const n = grams / step;
   const title = (!ar && item.alternate) || item.title;
-  const [custom, setCustom] = useState(false);
-  const [draft, setDraft] = useState("");
+  const unit = formatWeight(step, ar);
+  const nf = new Intl.NumberFormat(ar ? "ar-EG" : "en-EG");
   return (
-    <div style={{ display: "grid", gap: 5, minWidth: 0 }}>
-      <select aria-label={(ar ? "وزن " : "Weight of ") + title}
-        disabled={busy} value={custom ? "custom" : String(n)}
-        style={{ width: "100%", minWidth: 0, padding: "8px 4px", borderRadius: 8 }}
-        onChange={(e) => {
-          if (e.target.value === "custom") {
-            setDraft(String(n || 1000));
-            setCustom(true);
-          } else {
-            setCustom(false);
-            changeWeight(item.id, Number(e.target.value));
-          }
-        }}>
-        <option value="0">{n ? (ar ? "إزالة" : "Remove") : (ar ? "اختر الوزن" : "Choose weight")}</option>
-        {presets.map(g => <option key={g} value={g}>{formatWeight(g, ar)}</option>)}
-        {n > 0 && !presets.includes(n) && <option value={n}>{formatWeight(n, ar)}</option>}
-        <option value="custom">{ar ? "وزن آخر" : "Other weight"}</option>
-      </select>
-      {custom && <>
-        <input type="number" inputMode="numeric" min={1} max={50000} step={1}
-          aria-label={ar ? "الوزن بالجرام" : "Weight in grams"}
-          placeholder={ar ? "الوزن بالجرام" : "Grams"}
-          value={draft} onChange={e => setDraft(e.target.value)}
-          disabled={busy} style={{ width: "100%", minWidth: 0 }} />
-        <small>{ar ? "بالجرام (١–٥٠٠٠٠)" : "Grams (1–50,000)"}</small>
-        <button type="button" className="order" disabled={busy || !validWeight(Number(draft))}
-          onClick={() => { changeWeight(item.id, Number(draft)); setCustom(false); }}>
-          {ar ? "تأكيد الوزن" : "Confirm weight"}
+    <div className="weight-control">
+      <small className="weight-unit">{unit} {ar ? "/ وحدة" : "/ unit"}</small>
+      {n ? (
+        <>
+          <div className="stepper" dir="ltr">
+            <button type="button" disabled={busy}
+              aria-label={(ar ? "تقليل " : "Decrease ") + title + " · " + unit}
+              onClick={() => changeWeight(item.id, grams - step)}>−</button>
+            <output aria-label={ar ? "الكمية" : "Quantity"}>{nf.format(n)}</output>
+            <button type="button" disabled={busy || grams + step > 50000}
+              aria-label={(ar ? "زيادة " : "Increase ") + title + " · " + unit}
+              onClick={() => changeWeight(item.id, grams + step)}>+</button>
+          </div>
+          <strong className="weight-total" aria-live="polite">{ar ? "الإجمالي: " : "Total: "}{formatWeight(grams, ar)}</strong>
+        </>
+      ) : (
+        <button type="button" className="order" disabled={busy}
+          aria-label={(ar ? "أضف " : "Add ") + unit + " · " + title}
+          onClick={() => changeWeight(item.id, step)}>
+          {ar ? "أضف للسلة" : "Add to cart"}<span aria-hidden="true">+</span>
         </button>
-        <button type="button" disabled={busy} onClick={() => setCustom(false)}>
-          {ar ? "إلغاء" : "Cancel"}
-        </button>
-      </>}
+      )}
     </div>
   );
 }
@@ -129,9 +122,12 @@ export function Shopping({
   const locked = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const { counts, weights } = basket;
-  const mismatches = items.filter(i => i.soldByWeight ? counts[i.id] > 0 : weights[i.id] > 0);
-  const lines = items.filter(i => i.soldByWeight ? validWeight(weights[i.id]) : counts[i.id] > 0);
-  const total = lines.reduce((sum, i) => sum + (i.soldByWeight ? 1 : counts[i.id]), 0);
+  const mismatches = items.filter(i => i.soldByWeight
+    ? counts[i.id] > 0 || (weights[i.id] > 0 && !validPortion(i, weights[i.id]))
+    : weights[i.id] > 0);
+  const mismatchIds = new Set(mismatches.map(i => i.id));
+  const lines = items.filter(i => !mismatchIds.has(i.id) && (i.soldByWeight ? validPortion(i, weights[i.id]) : counts[i.id] > 0));
+  const total = lines.reduce((sum, i) => sum + (i.soldByWeight ? weights[i.id] / stepOf(i) : counts[i.id]), 0);
   useEffect(() => {
     try {
       if (Object.keys(counts).length || Object.keys(weights).length)
@@ -151,7 +147,8 @@ export function Shopping({
     setError("");
   }
   function changeWeight(id: string, grams: number) {
-    if (locked.current || (grams !== 0 && !validWeight(grams))) return;
+    const item = items.find(i => i.id === id);
+    if (locked.current || !item?.soldByWeight || (grams !== 0 && !validPortion(item, grams))) return;
     setBasket(old => {
       const counts = { ...old.counts }, weights = { ...old.weights };
       delete counts[id];
@@ -241,7 +238,7 @@ export function Shopping({
         </div>
         <div className="cart-lines">
           {mismatches.map(item => <div key={"unit-" + item.id} className="cart-line">
-            <div><strong dir="auto">{(!ar && item.alternate) || item.title}</strong><small>{t("تغيرت وحدة البيع", "Sale unit changed")}</small><button disabled={busy} className="remove-item" onClick={() => change(item.id, 0)}>{t("إزالة", "Remove")}</button></div>
+            <div><strong dir="auto">{(!ar && item.alternate) || item.title}</strong><small>{t("تغيرت وحدة البيع", "Sale unit changed")}{weights[item.id] > 0 ? " · " + formatWeight(weights[item.id], ar) : ""}</small><button disabled={busy} className="remove-item" onClick={() => change(item.id, 0)}>{t("إزالة", "Remove")}</button></div>
             <Quantity item={item} cart={cart} />
           </div>)}
           {!total && !mismatches.length && (

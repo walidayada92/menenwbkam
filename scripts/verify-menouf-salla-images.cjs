@@ -9,6 +9,10 @@ async function main() {
       "SELECT count(*)::int AS total, count(*) FILTER (WHERE image IS NOT NULL AND btrim(image) <> '')::int AS with_images, count(*) FILTER (WHERE image LIKE 'https://kolshy.co/uploads/Merchant/%/items/%')::int AS original_links FROM \"EgyptProduct\" WHERE id LIKE 'salla-menouf:%' AND \"deletedAt\" IS NULL AND source->>'source' = 'salla-public-menu'"
     );
     console.log("Menouf image migration verification:", JSON.stringify(counts));
+    const { rows: portions } = await client.query(
+      'SELECT "weightStepGrams" AS grams, count(*)::int AS products FROM "EgyptProduct" WHERE "soldByWeight" AND "deletedAt" IS NULL GROUP BY 1 ORDER BY 1'
+    );
+    console.log("Weight portion verification:", JSON.stringify(portions));
   } finally {
     await client.end();
   }

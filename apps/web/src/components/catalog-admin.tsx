@@ -7,6 +7,7 @@ import { api, ApiError } from "@/lib/api";
 import { groupOf, illustration, normalize } from "./departments";
 import { sectionName, sections } from "./sections";
 import type { Item } from "./market";
+import { formatWeight, weightSteps } from "./cart";
 
 export type Product = Item & { enabled: boolean; section: string; menouf?: string[] };
 const path = "egypt/admin/products";
@@ -241,15 +242,31 @@ export function CatalogAdmin({
                     onChange={(e) => {
                       const soldByWeight = e.target.checked;
                       run(async () => {
-                        await api(path + "/" + encodeURIComponent(r.id) + "/sale-mode", {
+                        const updated = await api<Pick<Product, "soldByWeight" | "weightStepGrams">>(path + "/" + encodeURIComponent(r.id) + "/sale-mode", {
                           method: "POST", body: JSON.stringify({ soldByWeight }),
                         });
-                        setRows(old => old.map(p => p.id === r.id ? { ...p, soldByWeight } : p));
+                        setRows(old => old.map(p => p.id === r.id ? { ...p, ...updated } : p));
                         setMessage(t("تم تحديث وحدة البيع.", "Sale unit updated."));
                       });
                     }} />
                   {t("يباع بالوزن", "Sold by weight")}
                 </label>
+                {r.soldByWeight && <label style={{ display: "grid", gap: 4 }}>
+                  {t("وزن الوحدة", "Unit weight")}
+                  <select value={r.weightStepGrams ?? 1000} disabled={busy}
+                    onChange={e => {
+                      const weightStepGrams = Number(e.target.value);
+                      run(async () => {
+                        const updated = await api<Pick<Product, "soldByWeight" | "weightStepGrams">>(path + "/" + encodeURIComponent(r.id) + "/sale-mode", {
+                          method: "POST", body: JSON.stringify({ soldByWeight: true, weightStepGrams }),
+                        });
+                        setRows(old => old.map(p => p.id === r.id ? { ...p, ...updated } : p));
+                        setMessage(t("تم تحديث وزن الوحدة.", "Unit weight updated."));
+                      });
+                    }}>
+                    {weightSteps.map(g => <option key={g} value={g}>{formatWeight(g, ar)}</option>)}
+                  </select>
+                </label>}
                 <details>
                   <summary>
                     {t("منوف", "Menouf")} ·{" "}
@@ -372,6 +389,7 @@ export function CatalogAdmin({
                     ...data,
                     enabled: data.enabled === "on",
                     soldByWeight: data.soldByWeight === "on",
+                    weightStepGrams: data.weightStepGrams ? Number(data.weightStepGrams) : undefined,
                   }),
                 });
                 setRows([product, ...rows]);
@@ -462,6 +480,13 @@ export function CatalogAdmin({
               <label className="toggle">
                 <input type="checkbox" name="soldByWeight" />
                 {t("يباع بالوزن (كيلو/جرام)", "Sold by weight (kg/g)")}
+              </label>
+              <label>
+                {t("وزن الوحدة (للمنتجات بالوزن)", "Unit weight (for weighted products)")}
+                <select name="weightStepGrams" defaultValue="">
+                  <option value="">{t("تلقائي حسب المنتج", "Automatic by product")}</option>
+                  {weightSteps.map(g => <option key={g} value={g}>{formatWeight(g, ar)}</option>)}
+                </select>
               </label>
               <label className="toggle">
                 <input type="checkbox" name="enabled" defaultChecked />

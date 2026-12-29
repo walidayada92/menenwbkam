@@ -23,6 +23,7 @@ export type Item = {
   image?: string;
   createdAt?: string;
   soldByWeight?: boolean;
+  weightStepGrams?: number;
   lines?: { title: string; alternate?: string; quantity: number; weightGrams?: number }[];
   alternate?: string;
   barcode?: string;

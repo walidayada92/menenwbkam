@@ -13,7 +13,7 @@ const c=new Client({connectionString:url.href});
 await c.connect();
 try{
 await c.query(`CREATE TYPE "UserRole" AS ENUM ('ADMIN','SELLER','SHOPPER'); CREATE TABLE "User"(id text primary key, role "UserRole" NOT NULL DEFAULT 'SELLER', "updatedAt" timestamptz DEFAULT now()); INSERT INTO "User"(id) VALUES ('a'),('b')`);
-for(const migration of ["20261216000000_egypt_delivery","20261216010000_optional_catalog_prices","20261224000000_egypt_cart","20261224010000_egypt_roles","20261224020000_egypt_addresses","20261224030000_buyer_role","20261224030100_buyer_accounts","20261227000000_dispatch","20261227010000_delivery_timeline","20261230010000_egypt_weight_ordering"]){
+for(const migration of ["20261216000000_egypt_delivery","20261216010000_optional_catalog_prices","20261224000000_egypt_cart","20261224010000_egypt_roles","20261224020000_egypt_addresses","20261224030000_buyer_role","20261224030100_buyer_accounts","20261227000000_dispatch","20261227010000_delivery_timeline","20261230010000_egypt_weight_ordering","20261230020000_egypt_weight_steps"]){
 await c.query(readFileSync("packages/database/prisma/migrations/"+migration+"/migration.sql","utf8"));
 }
 assert.equal((await c.query(`SELECT * FROM "User" WHERE role='BUYER'`)).rowCount,2);
@@ -105,10 +105,13 @@ assert.deepEqual(history[0].lines.find(line=>line.quantity===3),{title:"خبز",
 assert.equal((await c.query(`SELECT title FROM "EgyptDelivery" WHERE "productId"='1'`)).rows[0].title,"Bread");
 console.log("Cart transaction, retries, rollback, quantities, buyer isolation and price checks passed");
 await c.query(`UPDATE "EgyptProduct" SET enabled=true WHERE id='2';
-INSERT INTO "EgyptProduct"(id,title,section,source,"soldByWeight") VALUES ('weight','Apples','Food','{"menouf":["Aljelany"]}',true)`);
+INSERT INTO "EgyptProduct"(id,title,section,source,"soldByWeight","weightStepGrams") VALUES ('weight','Apples','Food','{"menouf":["Aljelany"]}',true,250)`);
 assert.equal((await api.products()).find(p=>p.id==="weight").soldByWeight,true);
+assert.equal((await api.products()).find(p=>p.id==="weight").weightStepGrams,250);
+const suggested = await c.query(`SELECT egypt_suggest_weight_step('جبنه رومى','') AS cheese, egypt_suggest_weight_step('بصل طازج ابيض','') AS onion, egypt_suggest_weight_step('فلفل اسمر ناعم','') AS spice, egypt_suggest_weight_step('لحم بلدى','') AS meat, egypt_suggest_weight_step('بصل ناعم','') AS onionPowder`);
+assert.deepEqual(suggested.rows[0],{cheese:125,onion:1000,spice:50,meat:500,onionpowder:50});
 const weighed={...order,id:randomUUID(),items:[{productId:"weight",quantity:1,weightGrams:750},{productId:"2",quantity:2}]};
-for(const items of [[{productId:"weight",quantity:1}],[{productId:"weight",quantity:2,weightGrams:500}],[{productId:"weight",quantity:1,weightGrams:50001}],[{productId:"2",quantity:1,weightGrams:500}]]){
+for(const items of [[{productId:"weight",quantity:1}],[{productId:"weight",quantity:2,weightGrams:500}],[{productId:"weight",quantity:1,weightGrams:50001}],[{productId:"weight",quantity:1,weightGrams:125}],[{productId:"2",quantity:1,weightGrams:500}]]){
   await assert.rejects(api.checkout(req,{...weighed,id:randomUUID(),items}),e=>e.status===409);
 }
 await api.checkout(req,weighed);
@@ -116,7 +119,7 @@ await api.checkout(req,weighed);
 await assert.rejects(api.checkout(req,{...weighed,items:[{...weighed.items[0],weightGrams:500},weighed.items[1]]}),e=>e.status===409);
 assert.deepEqual((await api.deliveries(req)).find(o=>o.id===weighed.id).lines,[{title:"Apples",quantity:1,weightGrams:750},{title:"Milk",quantity:2}]);
 assert.deepEqual((await api.deliveries({user:{sub:"driver",role:"DELIVERY"}})).find(o=>o.id===weighed.id).lines[0],{title:"Apples",quantity:1,weightGrams:750});
-await c.query(`UPDATE "EgyptProduct" SET "soldByWeight"=false WHERE id='weight'`);
+await c.query(`UPDATE "EgyptProduct" SET "weightStepGrams"=1000, "soldByWeight"=false WHERE id='weight'`);
 await api.checkout(req,weighed);
 assert.equal((await api.deliveries(req)).find(o=>o.id===weighed.id).lines[0].weightGrams,750);
 console.log("Weight validation, mixed cart, historical weights and retries passed");
