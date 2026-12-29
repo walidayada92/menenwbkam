@@ -12,6 +12,7 @@ import {
 } from '@nestjs/common';
 import {
   IsBoolean,
+  IsOptional,
   IsString,
   Matches,
   MaxLength,
@@ -31,7 +32,11 @@ class Listings {
 class Visibility {
   @IsBoolean() enabled!: boolean;
 }
+class SaleMode {
+  @IsBoolean() soldByWeight!: boolean;
+}
 class NewProduct extends Visibility {
+  @IsOptional() @IsBoolean() soldByWeight?: boolean;
   @trim() @IsString() @Matches(/[ء-ي]/) @MaxLength(200) title!: string;
   @trim() @IsString() @Matches(/[A-Za-z]/) @MaxLength(200) alternate!: string;
   @trim() @IsString() @MinLength(1) @MaxLength(180) section!: string;
@@ -43,7 +48,7 @@ class NewProduct extends Visibility {
 @Roles('ADMIN')
 export class EgyptAdminController {
   @Get() list() {
-    return prisma.$queryRaw`SELECT id,section,title,image,enabled,source->'menouf' AS menouf,source->>'altname' AS alternate,source->>'barcode' AS barcode FROM "EgyptProduct" WHERE "deletedAt" IS NULL ORDER BY section,title,id`;
+    return prisma.$queryRaw`SELECT id,section,title,image,enabled,"soldByWeight",source->'menouf' AS menouf,source->>'altname' AS alternate,source->>'barcode' AS barcode FROM "EgyptProduct" WHERE "deletedAt" IS NULL ORDER BY section,title,id`;
   }
   @Post() async create(@Body() data: NewProduct) {
     const id = randomUUID();
@@ -53,6 +58,7 @@ export class EgyptAdminController {
         title: data.title,
         section: data.section,
         enabled: data.enabled,
+        soldByWeight: data.soldByWeight ?? false,
         source: {
           name: data.title,
           altname: data.alternate,
@@ -60,7 +66,7 @@ export class EgyptAdminController {
         },
       },
     });
-    return { id, ...data };
+    return { id, ...data, soldByWeight: data.soldByWeight ?? false };
   }
   @Post(':id/menouf')
   async assign(@Param('id') id: string, @Body() data: Listings) {
@@ -68,6 +74,13 @@ export class EgyptAdminController {
       await prisma.$executeRaw`UPDATE "EgyptProduct" SET source=source || ${JSON.stringify({ menouf: data.menouf })}::jsonb WHERE id=${id} AND "deletedAt" IS NULL`;
     if (!count) throw new NotFoundException();
     return data;
+  }
+  @Post(':id/sale-mode') async saleMode(@Param('id') id: string, @Body() data: SaleMode) {
+    const result = await prisma.egyptProduct.updateMany({
+      where: { id, deletedAt: null }, data: { soldByWeight: data.soldByWeight },
+    });
+    if (!result.count) throw new NotFoundException();
+    return { id, soldByWeight: data.soldByWeight };
   }
   @Post(':id/visibility') async visibility(
     @Param('id') id: string,

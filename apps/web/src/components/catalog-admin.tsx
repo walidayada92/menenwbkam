@@ -236,6 +236,20 @@ export function CatalogAdmin({
                     <bdi dir="ltr">{r.barcode}</bdi>
                   </small>
                 )}
+                <label className="toggle" style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                  <input type="checkbox" disabled={busy} checked={r.soldByWeight ?? false}
+                    onChange={(e) => {
+                      const soldByWeight = e.target.checked;
+                      run(async () => {
+                        await api(path + "/" + encodeURIComponent(r.id) + "/sale-mode", {
+                          method: "POST", body: JSON.stringify({ soldByWeight }),
+                        });
+                        setRows(old => old.map(p => p.id === r.id ? { ...p, soldByWeight } : p));
+                        setMessage(t("تم تحديث وحدة البيع.", "Sale unit updated."));
+                      });
+                    }} />
+                  {t("يباع بالوزن", "Sold by weight")}
+                </label>
                 <details>
                   <summary>
                     {t("منوف", "Menouf")} ·{" "}
@@ -357,6 +371,7 @@ export function CatalogAdmin({
                   body: JSON.stringify({
                     ...data,
                     enabled: data.enabled === "on",
+                    soldByWeight: data.soldByWeight === "on",
                   }),
                 });
                 setRows([product, ...rows]);
@@ -443,6 +458,10 @@ export function CatalogAdmin({
               <label>
                 {t("الباركود (اختياري)", "Barcode (optional)")}
                 <input name="barcode" maxLength={50} />
+              </label>
+              <label className="toggle">
+                <input type="checkbox" name="soldByWeight" />
+                {t("يباع بالوزن (كيلو/جرام)", "Sold by weight (kg/g)")}
               </label>
               <label className="toggle">
                 <input type="checkbox" name="enabled" defaultChecked />

@@ -39,6 +39,7 @@ import { Roles } from './auth/roles.decorator';
 class CartLine {
   @IsString() @MaxLength(255) productId!: string;
   @IsInt() @Min(1) @Max(2147483647) quantity!: number;
+  @IsOptional() @IsInt() @Min(1) @Max(50000) weightGrams?: number;
 }
 
 class Address {
@@ -116,7 +117,7 @@ export class EgyptController {
   }
 
   @Get('products') products() {
-    return prisma.$queryRaw`SELECT id, section, title, image, source->>'altname' AS alternate, source->>'barcode' AS barcode FROM "EgyptProduct" WHERE ${listed} ORDER BY section, title, id`;
+    return prisma.$queryRaw`SELECT id, section, title, image, "soldByWeight", source->>'altname' AS alternate, source->>'barcode' AS barcode FROM "EgyptProduct" WHERE ${listed} ORDER BY section, title, id`;
   }
 
   @Roles('ADMIN')
@@ -185,7 +186,7 @@ export class EgyptController {
     return prisma.$queryRaw`WITH localized AS (
       SELECT t.id AS trip, t."seenAt",split_part(trim(courier.name),' ',1) AS "driverName",t."acceptedAt",t."estimatedArrival",t."departedAt",t."completedAt",t."driverId" IS NOT NULL AS assigned,t."completedAt" IS NOT NULL AS done,
       CASE WHEN t."seenAt">now()-interval '90 seconds' THEN t.pin END AS gps,
-      coalesce(d."orderId", d.id) AS id, d."createdAt",d."sellerId",d."customerPhone",d.location,d."mapPin", d."productId", d.quantity,
+      coalesce(d."orderId", d.id) AS id, d."createdAt",d."sellerId",d."customerPhone",d.location,d."mapPin", d."productId", d.quantity, d."weightGrams",
         CASE WHEN p.source ? 'importAltname' AND d.title = p.source->>'name'
           THEN p.title ELSE d.title END AS title,
         CASE WHEN d.title = p.title OR (p.source ? 'importAltname' AND d.title = p.source->>'name')
@@ -197,7 +198,7 @@ export class EgyptController {
       ELSE d."sellerId"=${req.user.sub} END
     )
     SELECT id,trip,assigned,done,gps,min("seenAt") AS "seenAt",min("driverName") AS "driverName",min("acceptedAt") AS "acceptedAt",min("estimatedArrival") AS "estimatedArrival",min("departedAt") AS "departedAt",min("completedAt") AS "completedAt",min("customerPhone") AS "customerPhone",min(location) AS location,min("mapPin") AS "mapPin", min(title) AS title, min("createdAt") AS "createdAt",
-      jsonb_agg(jsonb_strip_nulls(jsonb_build_object('title',title,'alternate',alternate,'quantity',quantity))
+      jsonb_agg(jsonb_strip_nulls(jsonb_build_object('title',title,'alternate',alternate,'quantity',quantity,'weightGrams',"weightGrams"))
         ORDER BY title,"productId") AS lines
       FROM localized GROUP BY id,"sellerId",trip,assigned,done,gps ORDER BY (trip IS NOT NULL AND NOT done) DESC,assigned DESC,min("createdAt") DESC, id`;
   }
@@ -208,16 +209,17 @@ export class EgyptController {
       // Serialize retries of the same checkout, including requests from a refreshed tab.
       await tx.$queryRaw`SELECT 1 FROM pg_advisory_xact_lock(hashtextextended(${buyer + body.id.toLowerCase()}, 0))`;
       const saved = await tx.$queryRaw<
-        (CartLine & {
+        (Omit<CartLine, 'weightGrams'> & {
+          weightGrams: number | null;
           customerPhone: string;
           location: string;
           mapPin: string | null;
         })[]
-      >`SELECT "productId", quantity, "customerPhone", location,"mapPin" FROM "EgyptDelivery"
+      >`SELECT "productId", quantity, "weightGrams", "customerPhone", location,"mapPin" FROM "EgyptDelivery"
         WHERE "sellerId"=${buyer} AND "orderId"=${body.id}::uuid`;
       if (saved.length) {
         const quantities = new Map(
-          saved.map((row) => [row.productId, row.quantity]),
+          saved.map((row) => [row.productId, row]),
         );
         if (
           saved[0].customerPhone !== body.customerPhone ||
@@ -225,15 +227,28 @@ export class EgyptController {
           saved[0].mapPin !== (body.mapPin ?? null) ||
           saved.length !== body.items.length ||
           body.items.some(
-            (row) => quantities.get(row.productId) !== row.quantity,
+            (row) => quantities.get(row.productId)?.quantity !== row.quantity ||
+              quantities.get(row.productId)?.weightGrams !== (row.weightGrams ?? null),
           )
         )
           throw new ConflictException();
       } else {
+        const products = await tx.$queryRaw<{ id: string; soldByWeight: boolean }[]>`SELECT p.id,p."soldByWeight"
+          FROM "EgyptProduct" p
+          JOIN jsonb_to_recordset(${JSON.stringify(body.items)}::jsonb) AS line("productId" text) ON p.id=line."productId"
+          WHERE ${listed} FOR SHARE OF p`;
+        if (products.length !== body.items.length) throw new NotFoundException();
+        const modes = new Map(products.map(p => [p.id, p.soldByWeight]));
+        for (const row of body.items) {
+          const grams = row.weightGrams;
+          if (modes.get(row.productId)
+            ? row.quantity !== 1 || grams == null || !Number.isInteger(grams) || grams < 1 || grams > 50000
+            : grams != null) throw new ConflictException('Invalid sale unit or weight');
+        }
         const count =
-          await tx.$executeRaw`INSERT INTO "EgyptDelivery" (id,"orderId","sellerId","productId",title,quantity,"customerPhone",location,"mapPin")
-          SELECT gen_random_uuid(), ${body.id}::uuid, ${buyer}, p.id, p.title, line.quantity, ${body.customerPhone}, ${body.location}, ${body.mapPin ?? null}
-          FROM jsonb_to_recordset(${JSON.stringify(body.items)}::jsonb) AS line("productId" text,quantity integer)
+          await tx.$executeRaw`INSERT INTO "EgyptDelivery" (id,"orderId","sellerId","productId",title,quantity,"weightGrams","customerPhone",location,"mapPin")
+          SELECT gen_random_uuid(), ${body.id}::uuid, ${buyer}, p.id, p.title, line.quantity, line."weightGrams", ${body.customerPhone}, ${body.location}, ${body.mapPin ?? null}
+          FROM jsonb_to_recordset(${JSON.stringify(body.items)}::jsonb) AS line("productId" text,quantity integer,"weightGrams" integer)
           JOIN "EgyptProduct" p ON p.id=line."productId" AND ${listed}`;
         if (count !== body.items.length) throw new NotFoundException();
         await tx.dispatch.create({

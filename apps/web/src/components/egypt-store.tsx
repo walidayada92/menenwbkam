@@ -4,7 +4,7 @@ import { DeliveryAddress } from "./delivery-address";
 import { Trip } from "./trip";
 import { useCallback, useRef, useEffect, useState } from "react";
 import { CatalogAdmin, type Product } from "./catalog-admin";
-import { Shopping } from "./cart";
+import { Shopping, formatWeight } from "./cart";
 import { api, ApiError } from "@/lib/api";
 
 import { Welcome, type Item } from "./market";
@@ -255,7 +255,7 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
                       <strong dir="auto">
                         {(!ar && line.alternate) || line.title}
                       </strong>
-                      <bdi dir="ltr">× {line.quantity}</bdi>
+                      <bdi>{line.weightGrams ? formatWeight(line.weightGrams, ar) : `× ${line.quantity}`}</bdi>
                     </div>
                   ),
                 )}

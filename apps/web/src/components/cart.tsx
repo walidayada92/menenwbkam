@@ -5,15 +5,68 @@ import { AddressPicker, type Destination } from "./address-picker";
 import { api } from "@/lib/api";
 import { Market, type Item } from "./market";
 
-type Basket = { id: string; counts: Record<string, number> };
+type Basket = { id: string; counts: Record<string, number>; weights: Record<string, number> };
+const presets = [250, 500, 750, 1000, 1500, 2000, 3000, 5000];
+const validWeight = (g: number) => Number.isInteger(g) && g >= 1 && g <= 50000;
+export function formatWeight(grams: number, ar: boolean) {
+  const kg = grams >= 1000;
+  return new Intl.NumberFormat(ar ? "ar-EG" : "en-EG", { maximumFractionDigits: 3 }).format(kg ? grams / 1000 : grams) + (kg ? (ar ? " كجم" : " kg") : (ar ? " جم" : " g"));
+}
 export type Controls = {
   ar: boolean;
   counts: Basket["counts"];
   change: (id: string, n: number) => void;
+  weights: Basket["weights"];
+  changeWeight: (id: string, grams: number) => void;
   busy: boolean;
 };
 
+function WeightQuantity({ item, cart }: { item: Item; cart: Controls }) {
+  const { ar, busy, weights, changeWeight } = cart;
+  const n = weights[item.id] || 0;
+  const title = (!ar && item.alternate) || item.title;
+  const [custom, setCustom] = useState(false);
+  const [draft, setDraft] = useState("");
+  return (
+    <div style={{ display: "grid", gap: 5, minWidth: 0 }}>
+      <select aria-label={(ar ? "وزن " : "Weight of ") + title}
+        disabled={busy} value={custom ? "custom" : String(n)}
+        style={{ width: "100%", minWidth: 0, padding: "8px 4px", borderRadius: 8 }}
+        onChange={(e) => {
+          if (e.target.value === "custom") {
+            setDraft(String(n || 1000));
+            setCustom(true);
+          } else {
+            setCustom(false);
+            changeWeight(item.id, Number(e.target.value));
+          }
+        }}>
+        <option value="0">{n ? (ar ? "إزالة" : "Remove") : (ar ? "اختر الوزن" : "Choose weight")}</option>
+        {presets.map(g => <option key={g} value={g}>{formatWeight(g, ar)}</option>)}
+        {n > 0 && !presets.includes(n) && <option value={n}>{formatWeight(n, ar)}</option>}
+        <option value="custom">{ar ? "وزن آخر" : "Other weight"}</option>
+      </select>
+      {custom && <>
+        <input type="number" inputMode="numeric" min={1} max={50000} step={1}
+          aria-label={ar ? "الوزن بالجرام" : "Weight in grams"}
+          placeholder={ar ? "الوزن بالجرام" : "Grams"}
+          value={draft} onChange={e => setDraft(e.target.value)}
+          disabled={busy} style={{ width: "100%", minWidth: 0 }} />
+        <small>{ar ? "بالجرام (١–٥٠٠٠٠)" : "Grams (1–50,000)"}</small>
+        <button type="button" className="order" disabled={busy || !validWeight(Number(draft))}
+          onClick={() => { changeWeight(item.id, Number(draft)); setCustom(false); }}>
+          {ar ? "تأكيد الوزن" : "Confirm weight"}
+        </button>
+        <button type="button" disabled={busy} onClick={() => setCustom(false)}>
+          {ar ? "إلغاء" : "Cancel"}
+        </button>
+      </>}
+    </div>
+  );
+}
+
 export function Quantity({ item, cart }: { item: Item; cart: Controls }) {
+  if (item.soldByWeight) return <WeightQuantity item={item} cart={cart} />;
   const { ar, counts, change, busy } = cart;
   const n = counts[item.id] || 0;
   const title = (!ar && item.alternate) || item.title;
@@ -65,9 +118,9 @@ export function Shopping({
       const saved = JSON.parse(
         sessionStorage.getItem(key) || "null",
       ) as Basket | null;
-      if (saved?.id && saved.counts) return saved;
+      if (saved?.id && saved.counts) return { ...saved, weights: saved.weights ?? {} };
     } catch {}
-    return { id: "", counts: {} };
+    return { id: "", counts: {}, weights: {} };
   });
   const [busy, setBusy] = useState(false);
   const [address, setAddress] = useState<Destination>();
@@ -75,27 +128,42 @@ export function Shopping({
   const [error, setError] = useState("");
   const locked = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);
-  const { counts } = basket;
-  const lines = items.filter((item) => counts[item.id] > 0);
-  const total = lines.reduce((sum, i) => sum + counts[i.id], 0);
+  const { counts, weights } = basket;
+  const mismatches = items.filter(i => i.soldByWeight ? counts[i.id] > 0 : weights[i.id] > 0);
+  const lines = items.filter(i => i.soldByWeight ? validWeight(weights[i.id]) : counts[i.id] > 0);
+  const total = lines.reduce((sum, i) => sum + (i.soldByWeight ? 1 : counts[i.id]), 0);
   useEffect(() => {
     try {
-      if (Object.keys(counts).length)
+      if (Object.keys(counts).length || Object.keys(weights).length)
         sessionStorage.setItem(key, JSON.stringify(basket));
       else sessionStorage.removeItem(key);
     } catch {}
-  }, [key, basket, counts]);
+  }, [key, basket, counts, weights]);
   function change(id: string, n: number) {
     if (locked.current) return;
-    const next = { ...counts };
-    if (n > 0) next[id] = n;
-    else delete next[id];
-    setBasket({ id: crypto.randomUUID(), counts: next });
+    setBasket(old => {
+      const counts = { ...old.counts }, weights = { ...old.weights };
+      if (n > 0) counts[id] = n;
+      else delete counts[id];
+      delete weights[id];
+      return { id: crypto.randomUUID(), counts, weights };
+    });
     setError("");
   }
-  const cart = { ar, busy, counts, change };
+  function changeWeight(id: string, grams: number) {
+    if (locked.current || (grams !== 0 && !validWeight(grams))) return;
+    setBasket(old => {
+      const counts = { ...old.counts }, weights = { ...old.weights };
+      delete counts[id];
+      if (grams) weights[id] = grams;
+      else delete weights[id];
+      return { id: crypto.randomUUID(), counts, weights };
+    });
+    setError("");
+  }
+  const cart = { ar, busy, counts, change, weights, changeWeight };
   async function proceed() {
-    if (locked.current || !total) return;
+    if (locked.current || !total || mismatches.length) return;
     if (!address) {
       setPicking(true);
       return;
@@ -111,7 +179,8 @@ export function Shopping({
           ...address,
           items: lines.map((item) => ({
             productId: item.id,
-            quantity: counts[item.id],
+            quantity: item.soldByWeight ? 1 : counts[item.id],
+            ...(item.soldByWeight ? { weightGrams: weights[item.id] } : {}),
           })),
         }),
       });
@@ -129,12 +198,13 @@ export function Shopping({
     try {
       sessionStorage.removeItem(key);
     } catch {}
-    setBasket({ id: "", counts: {} });
+    setBasket({ id: "", counts: {}, weights: {} });
     dialog.current?.close();
     router.push(ar ? "/ar/delivery-orders" : "/en/delivery-orders");
   }
   return (
     <div className="shopping">
+      {mismatches.length > 0 && <p className="notice" role="alert">{t("تغيرت وحدة بيع بعض المنتجات. اختر الوزن أو العدد من جديد في السلة.", "Some sale units changed. Select the weight or quantity again in your cart.")}</p>}
       <Market items={items} ar={ar} cart={cart} />
       <button
         className="cart-launch"
@@ -170,7 +240,11 @@ export function Shopping({
           </button>
         </div>
         <div className="cart-lines">
-          {!total && (
+          {mismatches.map(item => <div key={"unit-" + item.id} className="cart-line">
+            <div><strong dir="auto">{(!ar && item.alternate) || item.title}</strong><small>{t("تغيرت وحدة البيع", "Sale unit changed")}</small><button disabled={busy} className="remove-item" onClick={() => change(item.id, 0)}>{t("إزالة", "Remove")}</button></div>
+            <Quantity item={item} cart={cart} />
+          </div>)}
+          {!total && !mismatches.length && (
             <p>
               {t(
                 "السلة فاضية. أضف منتجات من الأقسام.",
@@ -227,7 +301,7 @@ export function Shopping({
         <div className="cart-foot">
           {error && <p role="alert">{error}</p>}
           {total > 0 && (
-            <button disabled={busy} className="proceed" onClick={proceed}>
+            <button disabled={busy || !!mismatches.length} className="proceed" onClick={proceed}>
               {busy
                 ? t("جارٍ الإرسال…", "Submitting…")
                 : !address

@@ -22,7 +22,8 @@ export type Item = {
   mapPin?: string;
   image?: string;
   createdAt?: string;
-  lines?: { title: string; alternate?: string; quantity: number }[];
+  soldByWeight?: boolean;
+  lines?: { title: string; alternate?: string; quantity: number; weightGrams?: number }[];
   alternate?: string;
   barcode?: string;
 };
