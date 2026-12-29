@@ -92,11 +92,14 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
   }, [orders, attempt, ar]);
   if (phase === "loading" || phase === "arriving" || phase === "show-login")
     return (
-      <CourierLoader
-        ar={ar}
-        loaded={phase !== "loading"}
-        onFinish={finishLoading}
-      />
+      <>
+        {!orders && <Welcome ar={ar} />}
+        <CourierLoader
+          ar={ar}
+          loaded={phase !== "loading"}
+          onFinish={finishLoading}
+        />
+      </>
     );
   if (phase === "login")
     return (
