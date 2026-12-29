@@ -2,5 +2,5 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nestjs",
   "installCommand": "cd ../.. && npm ci",
-  "buildCommand": "cd ../.. && npm run db:generate && npm run build --workspace=api"
+  "buildCommand": "cd ../.. && npm run db:generate && npm run build --workspace=api && if [ \"$VERCEL_ENV\" = \"production\" ]; then npm run db:migrate && node scripts/verify-menouf-salla-images.cjs; fi"
 }
