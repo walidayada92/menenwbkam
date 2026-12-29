@@ -1,3 +1,4 @@
+import { listed } from './menouf';
 import { mobile, egyptMobile } from './auth/mobile';
 import { Transform } from 'class-transformer';
 import { Matches, MinLength } from 'class-validator';
@@ -115,7 +116,7 @@ export class EgyptController {
   }
 
   @Get('products') products() {
-    return prisma.$queryRaw`SELECT id, section, title, image, source->>'altname' AS alternate, source->>'barcode' AS barcode FROM "EgyptProduct" WHERE enabled AND "deletedAt" IS NULL ORDER BY section, title, id`;
+    return prisma.$queryRaw`SELECT id, section, title, image, source->>'altname' AS alternate, source->>'barcode' AS barcode FROM "EgyptProduct" WHERE ${listed} ORDER BY section, title, id`;
   }
 
   @Roles('ADMIN')
@@ -233,7 +234,7 @@ export class EgyptController {
           await tx.$executeRaw`INSERT INTO "EgyptDelivery" (id,"orderId","sellerId","productId",title,quantity,"customerPhone",location,"mapPin")
           SELECT gen_random_uuid(), ${body.id}::uuid, ${buyer}, p.id, p.title, line.quantity, ${body.customerPhone}, ${body.location}, ${body.mapPin ?? null}
           FROM jsonb_to_recordset(${JSON.stringify(body.items)}::jsonb) AS line("productId" text,quantity integer)
-          JOIN "EgyptProduct" p ON p.id=line."productId" AND p.enabled AND p."deletedAt" IS NULL`;
+          JOIN "EgyptProduct" p ON p.id=line."productId" AND ${listed}`;
         if (count !== body.items.length) throw new NotFoundException();
         await tx.dispatch.create({
           data: { buyerId: buyer, orderId: body.id },

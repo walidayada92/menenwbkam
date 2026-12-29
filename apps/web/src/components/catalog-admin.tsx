@@ -1,4 +1,6 @@
 "use client";
+import { merchants } from "./menouf";
+
 import { Drivers } from "./drivers";
 import { useState, useEffect, useRef } from "react";
 import { api, ApiError } from "@/lib/api";
@@ -6,7 +8,7 @@ import { groupOf, illustration, normalize } from "./departments";
 import { sectionName, sections } from "./sections";
 import type { Item } from "./market";
 
-export type Product = Item & { enabled: boolean; section: string };
+export type Product = Item & { enabled: boolean; section: string; menouf?: string[] };
 const path = "egypt/admin/products";
 const productArt: [RegExp, string][] = [
   [/شيبس|تايجر|بطاطس|potato chips/i, "🥔"],
@@ -223,7 +225,9 @@ export function CatalogAdmin({
                     />
                   )}
                   <span className="availability">
-                    {r.enabled ? t("ظاهر", "Visible") : t("مخفي", "Hidden")}
+                    {r.enabled && r.menouf?.length
+                      ? t("ظاهر", "Visible")
+                      : t("مخفي", "Hidden")}
                   </span>
                 </div>
                 <strong dir="auto">{name(r)}</strong>
@@ -232,6 +236,42 @@ export function CatalogAdmin({
                     <bdi dir="ltr">{r.barcode}</bdi>
                   </small>
                 )}
+                <details>
+                  <summary>
+                    {t("منوف", "Menouf")} ·{" "}
+                    {r.menouf?.join(", ") || t("غير محدد", "Unassigned")}
+                  </summary>
+                  {merchants.map((m) => (
+                    <label key={m} style={{ display: "block" }}>
+                      <input
+                        type="checkbox"
+                        disabled={busy}
+                        checked={r.menouf?.includes(m) ?? false}
+                        onChange={(e) => {
+                          const current = r.menouf ?? [];
+                          const menouf = e.target.checked
+                            ? [...current, m]
+                            : current.filter((x) => x !== m);
+                          run(async () => {
+                            await api(
+                              path + "/" + encodeURIComponent(r.id) + "/menouf",
+                              {
+                                method: "POST",
+                                body: JSON.stringify({ menouf }),
+                              },
+                            );
+                            setRows(
+                              rows.map((p) =>
+                                p.id === r.id ? { ...p, menouf } : p,
+                              ),
+                            );
+                          });
+                        }}
+                      />
+                      {m}
+                    </label>
+                  ))}
+                </details>
                 <div className="card-actions">
                   <button
                     aria-label={

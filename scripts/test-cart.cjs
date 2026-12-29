@@ -19,8 +19,11 @@ await c.query(readFileSync("packages/database/prisma/migrations/"+migration+"/mi
 assert.equal((await c.query(`SELECT * FROM "User" WHERE role='BUYER'`)).rowCount,2);
 assert.equal((await c.query(`INSERT INTO "User"(id) VALUES ('new') RETURNING role`)).rows[0].role,'BUYER');
 await assert.rejects(c.query(`INSERT INTO "User"(id,role) VALUES ('bad','SELLER')`),e=>e.code==='23514');
-await c.query(`INSERT INTO "EgyptProduct"(id,title,section,source) VALUES ('1','Bread','Food','{}'),('2','Milk','Food','{}')`);
+await c.query(`INSERT INTO "EgyptProduct"(id,title,section,source) VALUES
+('1','Bread','Food','{"menouf":["Aljelany"]}'),('2','Milk','Food','{"menouf":["Makany"]}'),
+('3','Unknown','General','{}'),('4','Other','Food','{"menouf":["Unknown"]}')`);
 const api=new EgyptController(),req={user:{sub:"a"}};
+assert.deepEqual((await api.products()).map(p=>p.id),["1","2"]);
 const address={customerPhone:"01000000000",location:"Test address",mapPin:"30.044400,31.235700"};
 const saved=await api.saveAddress(req,address);
 assert.equal((await api.saveAddress(req,address)).id,saved.id);
@@ -29,6 +32,7 @@ const other={user:{sub:"b"}};
 assert.deepEqual(await api.addresses(other),[]);
 await assert.rejects(api.removeAddress(other,saved.id),e=>e.status===404);
 const order={id:randomUUID(),...address,items:[{productId:"1",quantity:3},{productId:"2",quantity:1}]};
+await assert.rejects(api.checkout(req,{...order,id:randomUUID(),items:[{productId:"3",quantity:1}]}),e=>e.status===404);
 await Promise.all([api.checkout(req,order),api.checkout(req,order)]);
 await assert.rejects(api.checkout(req,{...order,items:order.items.slice(0,1)}),e=>e.status===409);
 await assert.rejects(api.checkout(req,{...order,id:randomUUID(),items:[...order.items,{productId:"missing",quantity:1}]}),e=>e.status===404);

@@ -1,3 +1,5 @@
+import { merchants } from './menouf';
+import { IsArray, ArrayUnique, IsIn } from 'class-validator';
 import {
   Body,
   Controller,
@@ -23,6 +25,9 @@ import { Roles } from './auth/roles.decorator';
 
 const trim = () =>
   Transform(({ value }) => (typeof value === 'string' ? value.trim() : value));
+class Listings {
+  @IsArray() @ArrayUnique() @IsIn(merchants, { each: true }) menouf!: string[];
+}
 class Visibility {
   @IsBoolean() enabled!: boolean;
 }
@@ -38,7 +43,7 @@ class NewProduct extends Visibility {
 @Roles('ADMIN')
 export class EgyptAdminController {
   @Get() list() {
-    return prisma.$queryRaw`SELECT id,section,title,image,enabled,source->>'altname' AS alternate,source->>'barcode' AS barcode FROM "EgyptProduct" WHERE "deletedAt" IS NULL ORDER BY section,title,id`;
+    return prisma.$queryRaw`SELECT id,section,title,image,enabled,source->'menouf' AS menouf,source->>'altname' AS alternate,source->>'barcode' AS barcode FROM "EgyptProduct" WHERE "deletedAt" IS NULL ORDER BY section,title,id`;
   }
   @Post() async create(@Body() data: NewProduct) {
     const id = randomUUID();
@@ -56,6 +61,13 @@ export class EgyptAdminController {
       },
     });
     return { id, ...data };
+  }
+  @Post(':id/menouf')
+  async assign(@Param('id') id: string, @Body() data: Listings) {
+    const count =
+      await prisma.$executeRaw`UPDATE "EgyptProduct" SET source=source || ${JSON.stringify({ menouf: data.menouf })}::jsonb WHERE id=${id} AND "deletedAt" IS NULL`;
+    if (!count) throw new NotFoundException();
+    return data;
   }
   @Post(':id/visibility') async visibility(
     @Param('id') id: string,
