@@ -1232,3 +1232,38 @@ main:has(.staff-view, .signin) + nav {
 .quote-actions button:last-child { background:white; color:#193a2c; border:1px solid #c4d5cc; }
 .quote-panel summary { cursor:pointer; font-weight:700; }
 .history-line .estimate-price { text-align:end; }
+
+/* Direct orders and launch operations */
+.service-notice {display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#edf6ef;border:1px solid #d9e8dd;border-radius:12px;padding:10px 12px;margin:8px 0;color:#174e39;font-size:.85rem;}
+.service-notice a,.admin-order-link a {color:#176745;font-weight:700;text-decoration:underline;text-underline-offset:3px;}
+.service-admin,.order-notifications,.admin-order-summary {border:1px solid #d9e5dd;border-radius:12px;padding:12px;background:white;margin:10px 0;}
+.service-admin summary,.order-notifications summary {cursor:pointer;font-weight:700;}
+.order-notifications summary b {background:#176745;color:white;border-radius:12px;padding:2px 8px;margin-inline-start:6px;}
+.notification-feed {display:grid;gap:4px;max-height:280px;overflow:auto;margin-top:8px;}
+.notification-feed a {display:grid;gap:3px;color:#193a2c;text-decoration:none;border-radius:8px;padding:9px 10px;background:#f5f7f5;}
+.notification-feed .unread {background:#e1f4e8;border-inline-start:3px solid #176745;}
+.notification-feed small{color:#52685d;}
+.mark-read {margin-top:8px;border:1px solid #cbdad1;border-radius:8px;background:white;color:#176745;padding:7px 10px;}
+.substitution-choice label {display:grid;gap:6px;color:#193a2c;font-size:.9rem;}
+.substitution-choice select,.availability-edit select,.admin-order-summary select {border:1px solid #c3d4ca;border-radius:8px;padding:9px;background:white;color:#193a2c;max-width:100%;}
+.substitution-summary{font-size:.85rem;color:#52685d;margin:8px 0;}
+.order-cancelled {background:#fcecea;border:1px solid #eac5c0;border-radius:10px;color:#9a302c;padding:10px;font-weight:700;}
+.cancel-order {margin:8px 0;display:flex;gap:8px;align-items:center;}
+.cancel-order button {padding:8px 12px;border-radius:8px;border:1px solid #e2b6b0;background:white;color:#a3342e;font-weight:700;}
+.availability-edit{grid-column:1/-1;flex-basis:100%;display:grid;gap:4px;font-size:.83rem;}
+.availability-edit summary{cursor:pointer;color:#176745;font-weight:700;}
+.availability-edit .quote-form button,.service-admin button{background:#176745;color:white;border:0;border-radius:8px;padding:9px;cursor:pointer;}
+.receipt-list{display:flex;flex-wrap:wrap;gap:8px;}
+.receipt-list a{width:90px;border:1px solid #cbdad1;border-radius:8px;overflow:hidden;display:grid;text-align:center;text-decoration:none;color:#174e39;font-size:.75rem;}
+.receipt-list img{width:90px;height:100px;object-fit:contain;background:white;}
+.order-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:8px;margin:12px 0;}
+.order-kpis div{background:#f1f7f3;border-radius:10px;padding:10px;display:grid;gap:4px;}
+.order-kpis b{color:#176745;font-size:1.1rem;}
+.admin-order-summary label{display:block;margin-top:10px;}
+.admin-order-link{margin:12px 0;}
+
+.auth-modes{display:flex;gap:8px;}
+.auth-modes button,.signin .register-link{background:#fff;color:#176745;border:1px solid #c8d9ce;flex:1;}
+.auth-modes button[aria-pressed=true]{background:#176745;color:white;border-color:#176745;}
+
+.quote-form input[type=checkbox]{width:auto;}

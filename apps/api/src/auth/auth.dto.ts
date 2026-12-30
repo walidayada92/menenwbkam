@@ -1,4 +1,5 @@
 import { Transform } from 'class-transformer';
+import { mobile, egyptMobile } from './mobile';
 import {
   IsByteLength,
   IsEmail,
@@ -40,4 +41,17 @@ export class DeliveryAccount {
 
 export class DriverReset {
   @IsString() @MinLength(10) @IsByteLength(10, 72) password!: string;
+}
+
+export class PhoneCode {
+  @Transform(({ value })=>mobile(value)) @Matches(egyptMobile) phone!: string;
+}
+export class PhoneRegistration extends PhoneCode {
+  @IsString() @MinLength(2) @MaxLength(100) name!: string;
+  @IsString() @MinLength(10) @IsByteLength(10,72) password!: string;
+  @Transform(({value})=> typeof value==='string'?value.replace(/[٠-٩]/g,(c:string)=>String(c.charCodeAt(0)-1632)).trim():value)
+  @Matches(/^\d{6}$/) code!: string;
+}
+export class PhoneLogin extends PhoneCode {
+  @IsString() @MinLength(1) @IsByteLength(1,72) password!: string;
 }

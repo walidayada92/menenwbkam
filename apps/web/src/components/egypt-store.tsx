@@ -2,20 +2,25 @@
 import { CourierLoader } from "./courier-loader";
 import { DeliveryAddress } from "./delivery-address";
 import { Trip } from "./trip";
-import { PriceQuote } from "./price-quote";
+import { PriceQuote, CancelOrder, Availability } from "./price-quote";
+import { ServiceAdmin } from "./service-settings";
+import { OrderNotifications } from "./order-notifications";
+import { SignInForm } from "./sign-in-form";
+import { egp } from "./pricing";
 import { estimateText } from "./pricing";
 import { useCallback, useRef, useEffect, useState } from "react";
 import { CatalogAdmin, type Product } from "./catalog-admin";
 import { Shopping, formatWeight } from "./cart";
 import { api, ApiError } from "@/lib/api";
 
-import { Welcome, type Item } from "./market";
+import { Welcome, type Item, type OrderLine } from "./market";
 export function Store({ locale, orders }: { locale: string; orders: boolean }) {
   const ar = locale === "ar";
   const t = (arabic: string, english: string) => (ar ? arabic : english);
   const [buyer, setBuyer] = useState("");
   const [role, setRole] = useState("");
   const [items, setItems] = useState<Item[]>([]);
+  const [orderFilter,setOrderFilter]=useState("active");
   const [phase, setPhase] = useState("loading");
   const finishLoading = useCallback(
     () => setPhase((current) => (current === "show-login" ? "login" : "ready")),
@@ -44,7 +49,7 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
   useEffect(() => {
     if (
       phase !== "ready" ||
-      !(role === "DELIVERY" || (role === "BUYER" && orders))
+      !(role === "DELIVERY" || (["BUYER","ADMIN"].includes(role) && orders))
     )
       return;
     const timer = setInterval(refresh, 20000);
@@ -69,7 +74,7 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
         setRole(user.role);
         setBuyer(user.id);
         const route =
-          user.role === "ADMIN"
+          user.role === "ADMIN" && !orders
             ? "admin/products"
             : user.role === "DELIVERY" || orders
               ? "deliveries"
@@ -107,51 +112,15 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
     return (
       <div className="signin">
         <Welcome ar={ar} login />
-        <form
-          onSubmit={async (event) => {
-            event.preventDefault();
-            const data = new FormData(event.currentTarget);
-            setBusy(true);
-            setError("");
-            try {
-              const { user } = await api<{ user: { role: string } }>(
-                "auth/login",
-                {
-                  method: "POST",
-                  body: JSON.stringify(Object.fromEntries(data)),
-                },
-              );
-              if (["BUYER", "ADMIN", "DELIVERY"].includes(user.role))
-                retry((n) => n + 1);
-              else setError(t("هذا الحساب غير مدعوم.", "Unsupported account."));
-            } catch {
-              setError(t("تعذر تسجيل الدخول.", "Sign-in failed."));
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          <h1>{t("تسجيل الدخول", "Sign in")}</h1>
-          <label>
-            {t("البريد الإلكتروني", "Email")}
-            <input name="email" type="email" autoComplete="username" required />
-          </label>
-          <label>
-            {t("كلمة المرور", "Password")}
-            <input
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required
-            />
-          </label>
-          <button disabled={busy}>{t("دخول", "Sign in")}</button>
-          <span role="alert">{error}</span>
-        </form>
+        <SignInForm ar={ar} onLogin={()=>retry(n=>n+1)}/>
       </div>
     );
-  const history = role === "DELIVERY" || (role === "BUYER" && orders);
+  const history = role === "DELIVERY" || (["BUYER","ADMIN"].includes(role) && orders);
   const admin = role === "ADMIN";
+  const activeOrders=items.filter(i=>!i.done&&!i.cancelledAt), deliveredOrders=items.filter(i=>i.done), cancelledOrders=items.filter(i=>i.cancelledAt);
+  const collected=deliveredOrders.filter(i=>i.actualPriceAt).reduce((n,i)=>n+(i.actualProductsPiasters??0)+(i.actualDeliveryPiasters??0),0);
+  const fees=deliveredOrders.filter(i=>i.actualPriceAt).reduce((n,i)=>n+(i.actualDeliveryPiasters??0),0);
+  const shownOrders=!admin||orderFilter==="all"?items:orderFilter==="active"?activeOrders:orderFilter==="delivered"?deliveredOrders:cancelledOrders;
   return (
     <div className={role === "BUYER" ? "buyer-view" : "staff-view"}>
       {role && (
@@ -178,9 +147,24 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
           </button>
         </div>
       )}
-      {admin && phase === "ready" && (
+      {phase==="ready"&&role&&<OrderNotifications ar={ar} userId={buyer}/>}
+      {admin && phase === "ready" && !orders && <>
+        <div className="admin-order-link"><a href={"/"+locale+"/delivery-orders"}>{t("إدارة الطلبات والتحصيل","Manage orders & collections")} ←</a></div>
+        <ServiceAdmin ar={ar}/>
         <CatalogAdmin initial={items as Product[]} ar={ar} />
-      )}
+      </>}
+      {admin&&history&&phase==="ready"&&<div className="admin-order-summary">
+        <h1>{t("إدارة الطلبات","Order management")}</h1>
+        <div className="order-kpis">
+          <div><small>{t("طلبات جارية","Active")}</small><b>{activeOrders.length}</b></div>
+          <div><small>{t("تم تسليمها","Delivered")}</small><b>{deliveredOrders.length}</b></div>
+          <div><small>{t("ملغاة","Cancelled")}</small><b>{cancelledOrders.length}</b></div>
+          <div><small>{t("إجمالي تحصيل الطلبات المسجلة","Recorded delivered collections")}</small><b>{egp(collected,ar)}</b></div>
+          <div><small>{t("رسوم التوصيل المحصّلة","Collected delivery fees")}</small><b>{egp(fees,ar)}</b></div>
+        </div>
+        <small>{t("الإجماليات تشمل الطلبات المسلّمة ذات الحساب الفعلي المسجل فقط، وليست صافي الربح.","Totals include delivered orders with recorded bills; they are not net profit.")}</small>
+        <label>{t("عرض","Show")} <select value={orderFilter} onChange={e=>setOrderFilter(e.target.value)}><option value="active">{t("الجارية","Active")}</option><option value="delivered">{t("المسلّمة","Delivered")}</option><option value="cancelled">{t("الملغاة","Cancelled")}</option><option value="all">{t("الكل","All")}</option></select></label>
+      </div>}
       {!admin && (history || phase !== "ready" || !items.length) && (
         <h1>
           {history
@@ -221,8 +205,9 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
       )}
       {history && (
         <section className="orders">
-          {items.map((item) => (
-            <article key={item.trip || item.id}>
+          {admin&&!shownOrders.length&&<p>{t("لا توجد طلبات في هذا التصنيف","No orders in this filter")}</p>}
+          {shownOrders.map((item) => (
+            <article id={"order-"+(item.trip||item.id)} key={item.trip || item.id}>
               {item.trip && (
                 <Trip
                   item={item}
@@ -234,6 +219,8 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
                 />
               )}
               <PriceQuote item={item} ar={ar} driver={role === "DELIVERY"} refresh={refresh} />
+              {(role==="BUYER"||admin)&&<CancelOrder item={item} ar={ar} admin={admin} refresh={refresh}/>}
+              {item.orderMode==="DIRECT"&&!item.cancelledAt&&<p className="substitution-summary">{t("لو المنتج غير متوفر: ","If unavailable: ")}{item.substitutionPolicy==="SIMILAR"?t("بديل مشابه بسعر قريب","Comparable replacement"):item.substitutionPolicy==="CALL"?t("اتصل بالعميل قبل الاستبدال","Call before substituting"):t("حذف المنتج","Omit item")}</p>}
               <div className="contact">
                 <bdi>#{item.id.slice(0, 8)}</bdi>
                 {item.customerPhone && (
@@ -247,19 +234,20 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
                   mapPin={item.mapPin}
                 />
               </div>
-              <details className="order-items">
+              <details className="order-items" open={role==="DELIVERY"&&item.assigned&&!item.done&&!item.cancelledAt&&!item.actualPriceAt}>
                 <summary>
                   {t("تفاصيل الطلب", "Order details")} (
                   {item.lines?.length ?? 1})
                 </summary>
-                {(item.lines ?? [{ title: item.title, quantity: 1 }]).map(
+                {(item.lines ?? [{ title: item.title, quantity: 1 } as OrderLine]).map(
                   (line, i) => (
                     <div className="history-line" key={i}>
                       <strong dir="auto">
                         {(!ar && line.alternate) || line.title}
                       </strong>
                       <bdi>{line.weightGrams ? formatWeight(line.weightGrams, ar) : `× ${line.quantity}`}</bdi>
-                      {item.pricingStatus && item.pricingStatus !== "LEGACY" && <small className="estimate-price">{estimateText(line.estimatedPiasters, line.estimateFrom, ar)}</small>}
+                      {(item.orderMode==="DIRECT"||item.pricingStatus!=="LEGACY") && <small className="estimate-price">{estimateText(line.estimatedPiasters, line.estimateFrom, ar)}</small>}
+                      <Availability key={line.productId??i} item={item} line={line} ar={ar} driver={role==="DELIVERY"} refresh={refresh}/>
                     </div>
                   ),
                 )}

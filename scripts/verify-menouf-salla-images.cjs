@@ -19,6 +19,14 @@ async function main() {
       count(*) FILTER (WHERE "priceUpdatedAt" IS NOT NULL AND "priceFrom")::int AS starting_from
       FROM "EgyptProduct" WHERE "deletedAt" IS NULL AND enabled AND jsonb_typeof(source->'menouf')='array' AND jsonb_array_length(source->'menouf')>0`);
     console.log("Estimated price verification:", JSON.stringify(prices));
+    const {rows:[launch]}=await client.query(`SELECT (SELECT count(*)::int FROM "Dispatch" WHERE "orderMode"='DIRECT' AND "completedAt" IS NULL) AS open_direct_orders,
+      (SELECT count(*)::int FROM "Dispatch" WHERE "orderMode"='LEGACY' AND "completedAt" IS NULL) AS open_legacy_orders,
+      (SELECT "acceptingOrders" FROM "EgyptServiceSettings" WHERE id=1) AS accepting_orders,
+      (SELECT count(*)::int FROM "EgyptReceipt") AS receipts,
+      (SELECT count(*)::int FROM "EgyptOrderUpdate") AS updates,
+      (SELECT count(*)::int FROM "EgyptPhoneChallenge") AS phone_challenges`);
+    if (launch.open_legacy_orders || launch.accepting_orders==null) throw new Error("Direct order migration incomplete");
+    console.log("Direct order migration verification:",JSON.stringify(launch));
   } finally {
     await client.end();
   }

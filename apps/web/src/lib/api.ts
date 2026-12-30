@@ -26,7 +26,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
       response.status,
     );
   if (typeof window !== "undefined") {
-    if (path === "auth/login" && init.method === "POST") {
+    if (["auth/login","auth/phone-login"].includes(path) && init.method === "POST") {
       window.dispatchEvent(
         new CustomEvent("mw:session-changed", { detail: body.user }),
       );

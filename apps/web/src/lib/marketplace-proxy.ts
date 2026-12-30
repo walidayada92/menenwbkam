@@ -91,7 +91,7 @@ export async function marketplaceProxy(
         signal: AbortSignal.timeout(35000),
       },
     );
-    if (path.join("/") === "auth/login" && upstream.ok) {
+    if (["auth/login","auth/phone-login"].includes(path.join("/")) && upstream.ok) {
       const { access_token, user } = await upstream.json();
       const response = NextResponse.json({ user });
       response.cookies.set(cookie, access_token, {

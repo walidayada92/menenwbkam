@@ -1,9 +1,11 @@
+import { json } from 'express';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { apiRateLimit } from './http/rate-limit';
 import { proxyAccess } from './http/proxy-access';
 export function configureApp(app: INestApplication) {
   app.use(proxyAccess);
   app.use(apiRateLimit());
+  app.use(json({limit:'1mb'}));
   app.use(
     (
       _request: unknown,

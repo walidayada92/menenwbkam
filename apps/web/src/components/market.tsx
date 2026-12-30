@@ -5,7 +5,16 @@ import { lineEstimate, estimateText, priceDate, type EstimateProduct } from "./p
 import { sectionName } from "./sections";
 import { departments, groupOf, illustration, normalize } from "./departments";
 import { groupMerchantMenus, merchantName, type MerchantMenu } from "./merchant-catalog";
+export type OrderLine = { productId?: string; title: string; alternate?: string; quantity: number; weightGrams?: number; estimatedPiasters?: number; estimateFrom?: boolean; availabilityStatus?: "REQUESTED" | "OMITTED" | "SUBSTITUTED"; substituteTitle?: string };
 export type Item = EstimateProduct & {
+  orderMode?: "DIRECT" | "LEGACY";
+  substitutionPolicy?: "REMOVE" | "SIMILAR" | "CALL";
+  cancelledAt?: string | null;
+  shoppingAt?: string | null;
+  actualProductsPiasters?: number | null;
+  actualDeliveryPiasters?: number | null;
+  actualPriceAt?: string | null;
+  receiptIds?: string[];
   pricingStatus?: "LEGACY" | "PENDING" | "QUOTED" | "APPROVED" | "REJECTED";
   quoteVersion?: number;
   quotedProductPiasters?: number | null;
@@ -32,7 +41,7 @@ export type Item = EstimateProduct & {
   createdAt?: string;
   soldByWeight?: boolean;
   weightStepGrams?: number;
-  lines?: { title: string; alternate?: string; quantity: number; weightGrams?: number; estimatedPiasters?: number; estimateFrom?: boolean }[];
+  lines?: OrderLine[];
   alternate?: string;
   barcode?: string;
 };

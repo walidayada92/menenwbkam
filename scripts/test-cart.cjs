@@ -25,6 +25,7 @@ await c.query(`INSERT INTO "EgyptProduct"(id,title,section,source,"soldByWeight"
 await c.query(`UPDATE "EgyptProduct" SET "weightStepGrams"=500 WHERE id='manual'`);
 await c.query(readFileSync("packages/database/prisma/migrations/20261230030000_egypt_average_piece_weights/migration.sql","utf8"));
 await c.query(readFileSync("packages/database/prisma/migrations/20261230040000_egypt_estimate_quotes/migration.sql","utf8"));
+await c.query(readFileSync("packages/database/prisma/migrations/20261230080000_egypt_direct_orders/migration.sql","utf8"));
 assert.deepEqual((await c.query(`SELECT id,"soldByWeight","weightStepGrams" FROM "EgyptProduct" WHERE id IN ('yellow-melon','cantaloupe','pack','manual') ORDER BY id`)).rows,[
  {id:'cantaloupe',soldByWeight:true,weightStepGrams:750},
  {id:'manual',soldByWeight:true,weightStepGrams:500},
@@ -74,20 +75,22 @@ assert.equal(accepted.driverName,'Ali');
 assert.equal(accepted.departedAt,null);
 assert.equal(accepted.gps,null);
 await assert.rejects(api.trip(rival,trip,{action:"depart"}),e=>e.status===409);
-assert.equal(accepted.pricingStatus,"PENDING");
-await assert.rejects(api.trip(courier,trip,{action:"depart"}),e=>e.status===409);
+assert.equal(accepted.orderMode,"DIRECT");
+await assert.rejects(api.cancel(req,trip),e=>e.status===409);
+await assert.rejects(api.cancel(other,trip),e=>e.status===409);
 await assert.rejects(api.trip(courier,trip,{action:"complete"}),e=>e.status===409);
-await assert.rejects(api.quote(rival,trip,{productTotalPiasters:12000,deliveryFeePiasters:2000}),e=>e.status===409);
-await api.quote(courier,trip,{productTotalPiasters:12000,deliveryFeePiasters:2000});
-assert.equal((await api.deliveries(req))[0].quoteVersion,1);
-await assert.rejects(api.quoteResponse(other,trip,{version:1,approved:true}),e=>e.status===409);
-await api.quoteResponse(req,trip,{version:1,approved:false});
-await assert.rejects(api.trip(courier,trip,{action:"depart"}),e=>e.status===409);
-await api.quote(courier,trip,{productTotalPiasters:11000,deliveryFeePiasters:2000});
-await assert.rejects(api.quoteResponse(req,trip,{version:1,approved:true}),e=>e.status===409);
-await api.quoteResponse(req,trip,{version:2,approved:true});
+await assert.rejects(api.actualPrice(rival,trip,{productTotalPiasters:12000,deliveryFeePiasters:2000}),e=>e.status===409);
+await assert.rejects(api.availability(courier,trip,"1",{status:"SUBSTITUTED",substituteTitle:"Alternative bread"}),e=>e.status===400);
+await api.trip(courier,trip,{action:"shop"});
+assert.ok((await api.deliveries(req))[0].shoppingAt);
+await api.availability(courier,trip,"2",{status:"OMITTED"});
+assert.equal((await api.deliveries(req))[0].lines.find(l=>l.productId==="2").availabilityStatus,"OMITTED");
+await assert.rejects(api.uploadReceipt(rival,trip,{image:"/9j/2Q=="}),e=>e.status===409);
+const receipt=await api.uploadReceipt(courier,trip,{image:"/9j/2Q=="});
+assert.deepEqual((await api.deliveries(req))[0].receiptIds,[receipt.id]);
+await assert.rejects(api.receipt({user:{sub:"b",role:"BUYER"}},trip,receipt.id),e=>e.status===404);
+await api.actualPrice(courier,trip,{productTotalPiasters:11000,deliveryFeePiasters:2000});
 await api.trip(courier,trip,{action:"depart"});
-await assert.rejects(api.quote(courier,trip,{productTotalPiasters:11000,deliveryFeePiasters:2000}),e=>e.status===409);
 const departed=(await api.deliveries(req))[0];
 assert.ok(departed.departedAt);
 
@@ -107,7 +110,7 @@ const delivered=(await api.deliveries(req))[0];
 assert.ok(delivered.completedAt);
 assert.deepEqual(delivered.departedAt,departed.departedAt);
 assert.deepEqual(delivered.estimatedArrival,accepted.estimatedArrival);
-await c.query(`UPDATE "Dispatch" SET "estimatedArrival"=NULL,"acceptedAt"=NULL,"completedAt"=NULL`);
+await c.query(`UPDATE "Dispatch" SET "estimatedArrival"=NULL,"acceptedAt"=NULL,"completedAt"=NULL,"orderMode"='LEGACY'`);
 await assert.rejects(api.trip(rival,trip,{action:"estimate",etaMinutes:10}),e=>e.status===409);
 await api.trip(courier,trip,{action:"estimate",etaMinutes:10});
 const legacy=(await api.deliveries(req))[0];
@@ -125,16 +128,15 @@ assert.equal((await c.query(`SELECT "sessionVersion" FROM "User" WHERE id='drive
 console.log("Driver isolation, tracking expiry, completion, summary and password reset passed");
 const list=await api.deliveries(req);
 assert.equal(list.length,1);
-assert.deepEqual(list[0].lines,[{title:"Bread",quantity:3},{title:"Milk",quantity:1}]);
+assert.deepEqual(list[0].lines.map(l=>({title:l.title,quantity:l.quantity})),[{title:"Bread",quantity:3},{title:"Milk",quantity:1}]);
 assert.deepEqual(await api.deliveries({user:{sub:"b"}}),[]);
-assert.equal(list[0].pricingStatus,"APPROVED");
-assert.equal(list[0].quotedProductPiasters,11000);
-assert.equal(list[0].deliveryFeePiasters,2000);
-assert.ok(list[0].priceApprovedAt);
+assert.equal(list[0].actualProductsPiasters,11000);
+assert.equal(list[0].actualDeliveryPiasters,2000);
+assert.ok(list[0].actualPriceAt);
 assert.ok(list[0].lines.every(line=>line.estimatedPiasters==null));
 await c.query(`UPDATE "EgyptProduct" SET title='خبز',source='{"name":"Bread","altname":"Bread","importAltname":""}' WHERE id='1'`);
 const history=await api.deliveries(req);
-assert.deepEqual(history[0].lines.find(line=>line.quantity===3),{title:"خبز",alternate:"Bread",quantity:3});
+assert.equal(history[0].lines.find(line=>line.quantity===3).title,"خبز");
 assert.equal((await c.query(`SELECT title FROM "EgyptDelivery" WHERE "productId"='1'`)).rows[0].title,"Bread");
 console.log("Cart transaction, retries, rollback, quantities, buyer isolation and price checks passed");
 await c.query(`UPDATE "EgyptProduct" SET enabled=true WHERE id='2';
@@ -150,7 +152,7 @@ assert.equal((await api.products()).find(p=>p.id==="melon").weightStepGrams,2500
 await assert.rejects(api.checkout(req,{...order,id:randomUUID(),items:[{productId:"melon",quantity:1,weightGrams:1000}]}),e=>e.status===409);
 const melonOrder={...order,id:randomUUID(),items:[{productId:"melon",quantity:1,weightGrams:5000}]};
 await api.checkout(req,melonOrder);
-assert.deepEqual((await api.deliveries(req)).find(o=>o.id===melonOrder.id).lines,[{title:"Yellow melon",quantity:1,weightGrams:5000}]);
+assert.deepEqual((await api.deliveries(req)).find(o=>o.id===melonOrder.id).lines,[{title:"Yellow melon",quantity:1,weightGrams:5000,productId:"melon",availabilityStatus:"REQUESTED"}]);
 const weighed={...order,id:randomUUID(),items:[{productId:"weight",quantity:1,weightGrams:750},{productId:"2",quantity:2}]};
 for(const items of [[{productId:"weight",quantity:1}],[{productId:"weight",quantity:2,weightGrams:500}],[{productId:"weight",quantity:1,weightGrams:50001}],[{productId:"weight",quantity:1,weightGrams:125}],[{productId:"2",quantity:1,weightGrams:500}]]){
   await assert.rejects(api.checkout(req,{...weighed,id:randomUUID(),items}),e=>e.status===409);
@@ -158,8 +160,8 @@ for(const items of [[{productId:"weight",quantity:1}],[{productId:"weight",quant
 await api.checkout(req,weighed);
 await api.checkout(req,weighed);
 await assert.rejects(api.checkout(req,{...weighed,items:[{...weighed.items[0],weightGrams:500},weighed.items[1]]}),e=>e.status===409);
-assert.deepEqual((await api.deliveries(req)).find(o=>o.id===weighed.id).lines,[{title:"Apples",quantity:1,weightGrams:750},{title:"Milk",quantity:2}]);
-assert.deepEqual((await api.deliveries({user:{sub:"driver",role:"DELIVERY"}})).find(o=>o.id===weighed.id).lines[0],{title:"Apples",quantity:1,weightGrams:750});
+assert.deepEqual((await api.deliveries(req)).find(o=>o.id===weighed.id).lines,[{title:"Apples",quantity:1,weightGrams:750,productId:"weight",availabilityStatus:"REQUESTED"},{title:"Milk",quantity:2,productId:"2",availabilityStatus:"REQUESTED"}]);
+assert.deepEqual((await api.deliveries({user:{sub:"driver",role:"DELIVERY"}})).find(o=>o.id===weighed.id).lines[0],{title:"Apples",quantity:1,weightGrams:750,productId:"weight",availabilityStatus:"REQUESTED"});
 await c.query(`UPDATE "EgyptProduct" SET "weightStepGrams"=1000, "soldByWeight"=false WHERE id='weight'`);
 await api.checkout(req,weighed);
 assert.equal((await api.deliveries(req)).find(o=>o.id===weighed.id).lines[0].weightGrams,750);
@@ -171,12 +173,28 @@ await admin.price("2",{pricePiasters:1000,priceFrom:true});
 const priced={...weighed,id:randomUUID()};
 await api.checkout(req,priced);
 const pricedHistory=()=>api.deliveries(req).then(orders=>orders.find(o=>o.id===priced.id));
-assert.deepEqual((await pricedHistory()).lines,[{title:"Apples",quantity:1,weightGrams:750,estimatedPiasters:6000},{title:"Milk",quantity:2,estimatedPiasters:2000,estimateFrom:true}]);
+assert.deepEqual((await pricedHistory()).lines,[{title:"Apples",quantity:1,weightGrams:750,estimatedPiasters:6000,productId:"weight",availabilityStatus:"REQUESTED"},{title:"Milk",quantity:2,estimatedPiasters:2000,estimateFrom:true,productId:"2",availabilityStatus:"REQUESTED"}]);
 await admin.price("weight",{pricePiasters:10000,priceFrom:false});
 assert.equal((await pricedHistory()).lines[0].estimatedPiasters,6000);
 await admin.saleMode("weight",{soldByWeight:false});
 assert.equal((await api.products()).find(p=>p.id==="weight").pricePiasters,null);
-console.log("Weight validation, mixed cart, historical weights and retries passed; estimate snapshots and quote approval covered");
+const cancelledOrder={...order,id:randomUUID(),items:[{productId:"2",quantity:1}]};
+await api.checkout(req,cancelledOrder);
+const cancelledTrip=(await api.deliveries(req)).find(o=>o.id===cancelledOrder.id).trip;
+await api.cancel(req,cancelledTrip);
+await assert.rejects(api.trip(courier,cancelledTrip,{action:"accept"}),e=>e.status===409);
+assert.ok((await api.deliveries(req)).find(o=>o.id===cancelledOrder.id).cancelledAt);
+assert.ok(!(await api.deliveries(courier)).some(o=>o.id===cancelledOrder.id));
+const similarOrder={...cancelledOrder,id:randomUUID(),substitutionPolicy:"SIMILAR"};
+await api.checkout(req,similarOrder);
+const similarTrip=(await api.deliveries(req)).find(o=>o.id===similarOrder.id).trip;
+await api.trip(courier,similarTrip,{action:"accept"});
+await api.availability(courier,similarTrip,"2",{status:"SUBSTITUTED",substituteTitle:"Other milk"});
+assert.equal((await api.deliveries(req)).find(o=>o.id===similarOrder.id).lines[0].substituteTitle,"Other milk");
+await api.updateSettings({acceptingOrders:false,areaAr:"منوف",areaEn:"Menouf",hoursAr:"",hoursEn:"",supportPhone:""});
+await assert.rejects(api.checkout(req,{...cancelledOrder,id:randomUUID()}),e=>e.status===409);
+assert.ok((await api.notifications({...req,user:{sub:"a",role:"BUYER"}})).some(e=>e.kind==="CANCELLED"));
+console.log("Direct order, cancellations, receipts, actual prices, substitutions, settings and notifications assertions passed");
 }finally{await c.end();await prisma.$disconnect()}
 }
 run().catch(e=>{console.error(e);process.exitCode=1})

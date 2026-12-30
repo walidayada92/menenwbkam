@@ -5,8 +5,9 @@ import { AddressPicker, type Destination } from "./address-picker";
 import { api } from "@/lib/api";
 import { Market, type Item } from "./market";
 import { lineEstimate, estimateText, summarizeEstimates } from "./pricing";
+import { useServiceSettings, ServiceNotice } from "./service-settings";
 
-type Basket = { id: string; counts: Record<string, number>; weights: Record<string, number> };
+type Basket = { substitutionPolicy?: "REMOVE"|"SIMILAR"|"CALL"; id: string; counts: Record<string, number>; weights: Record<string, number> };
 const validWeight = (g: number) => Number.isInteger(g) && g >= 1 && g <= 50000;
 export const weightSteps = [50, 100, 125, 250, 500, 750, 1000, 2000, 2500];
 const stepOf = (item: Item) => item.weightStepGrams ?? 1000;
@@ -123,6 +124,8 @@ export function Shopping({
   const [address, setAddress] = useState<Destination>();
   const [picking, setPicking] = useState(false);
   const [error, setError] = useState("");
+  const substitutionPolicy=basket.substitutionPolicy??"REMOVE";
+  const settings=useServiceSettings();
   const locked = useRef(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const { counts, weights } = basket;
@@ -149,7 +152,7 @@ export function Shopping({
       if (n > 0) counts[id] = n;
       else delete counts[id];
       delete weights[id];
-      return { id: crypto.randomUUID(), counts, weights };
+      return { ...old, id: crypto.randomUUID(), counts, weights };
     });
     setError("");
   }
@@ -161,13 +164,13 @@ export function Shopping({
       delete counts[id];
       if (grams) weights[id] = grams;
       else delete weights[id];
-      return { id: crypto.randomUUID(), counts, weights };
+      return { ...old, id: crypto.randomUUID(), counts, weights };
     });
     setError("");
   }
   const cart = { ar, busy, counts, change, weights, changeWeight };
   async function proceed() {
-    if (locked.current || !total || mismatches.length) return;
+    if (locked.current || !total || mismatches.length || settings?.acceptingOrders===false) return;
     if (!address) {
       setPicking(true);
       return;
@@ -180,6 +183,7 @@ export function Shopping({
         method: "POST",
         body: JSON.stringify({
           id: basket.id,
+          substitutionPolicy,
           ...address,
           items: lines.map((item) => ({
             productId: item.id,
@@ -209,6 +213,7 @@ export function Shopping({
   return (
     <div className="shopping">
       {mismatches.length > 0 && <p className="notice" role="alert">{t("تغيرت وحدة بيع بعض المنتجات. اختر الوزن أو العدد من جديد في السلة.", "Some sale units changed. Select the weight or quantity again in your cart.")}</p>}
+      <ServiceNotice settings={settings} ar={ar} />
       <Market items={items} ar={ar} cart={cart} />
       <button
         className="cart-launch"
@@ -279,7 +284,19 @@ export function Shopping({
               <strong>{priceSummary.knownCount ? estimateText(priceSummary.knownSubtotal, !!priceSummary.fromCount, ar) : t("غير محدد", "Not yet known")}</strong></div>
             {!!priceSummary.unknownCount && <small>{priceSummary.unknownCount} {t("منتج بدون سعر مؤكد", "item(s) without an estimate")}</small>}
             <div><span>{t("التوصيل", "Delivery")}</span><strong>{t("يُحدد عند تأكيد الطلب", "Set on order confirmation")}</strong></div>
-            <p>{t("الأسعار تقريبية وقد تتغير. سيُرسل لك المندوب السعر النهائي شامل التوصيل للموافقة قبل الشراء.", "Prices are estimates and may change. The driver will send the final total including delivery for approval before shopping.")}</p>
+            <p>{t("الأسعار تقريبية. بإرسال الطلب أنت تطلب من المندوب الشراء مباشرة؛ الحساب حسب الفاتورة الفعلية ورسوم التوصيل، والدفع عند الاستلام. يمكن الإلغاء قبل قبول المندوب.", "Prices are estimates. By placing the order you request immediate shopping; pay the actual receipt total plus delivery at your door. Cancel before a driver accepts.")}</p>
+          </div>}
+          {total > 0 && <div className="substitution-choice">
+            <label>{t("لو منتج مش متوفر؟", "If an item is unavailable?")}
+              <select value={substitutionPolicy} disabled={busy} onChange={e => {
+                const value=e.target.value as "REMOVE"|"SIMILAR"|"CALL";
+                setBasket(old=>({...old,substitutionPolicy:value,id:crypto.randomUUID()}));
+              }}>
+                <option value="REMOVE">{t("احذف المنتج غير المتوفر", "Remove unavailable items")}</option>
+                <option value="SIMILAR">{t("اختر بديلًا مشابهًا بسعر قريب", "Similar alternative at a comparable price")}</option>
+                <option value="CALL">{t("اتصل بي قبل الاستبدال", "Call me before substituting")}</option>
+              </select>
+            </label>
           </div>}
           {total > 0 && (
             <button
@@ -312,13 +329,14 @@ export function Shopping({
         </div>
         <div className="cart-foot">
           {error && <p role="alert">{error}</p>}
+          {settings?.acceptingOrders===false && <p role="status">{t("الطلبات متوقفة مؤقتًا. سلتك محفوظة.", "Orders are temporarily paused. Your cart is saved.")}</p>}
           {total > 0 && (
-            <button disabled={busy || !!mismatches.length} className="proceed" onClick={proceed}>
+            <button disabled={busy || !!mismatches.length || settings?.acceptingOrders===false} className="proceed" onClick={proceed}>
               {busy
                 ? t("جارٍ الإرسال…", "Submitting…")
                 : !address
                   ? t("متابعة إلى العنوان", "Continue to address")
-                  : t("إرسال الطلب لتأكيد السعر", "Request final price")}
+                  : t("اطلب الآن · الدفع عند الاستلام", "Place order · Pay on delivery")}
             </button>
           )}
           <button disabled={busy} onClick={() => dialog.current?.close()}>

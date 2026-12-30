@@ -628,6 +628,9 @@ model EgyptAddress {
 }
 
 model EgyptDelivery {
+  availabilityStatus String @default("REQUESTED")
+  substituteTitle String?
+  availabilityUpdatedAt DateTime? @db.Timestamptz
   priceFrom Boolean @default(false)
   mapPin String?
   customerPhone String?
@@ -649,6 +652,15 @@ model EgyptDelivery {
 }
 
 model Dispatch {
+  orderMode String @default("DIRECT")
+  substitutionPolicy String @default("REMOVE")
+  cancelledAt DateTime? @db.Timestamptz
+  shoppingAt DateTime? @db.Timestamptz
+  actualProductsPiasters Int?
+  actualDeliveryPiasters Int?
+  actualPriceAt DateTime? @db.Timestamptz
+  receipts EgyptReceipt[]
+  updates EgyptOrderUpdate[]
   pricingStatus String @default("LEGACY")
   quoteVersion Int @default(0)
   quotedProductPiasters Int?
@@ -669,4 +681,48 @@ model Dispatch {
   seenAt DateTime? @db.Timestamptz
   @@unique([buyerId, orderId])
   @@index([driverId])
+}
+
+model EgyptReceipt {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  dispatchId String @db.Uuid
+  dispatch Dispatch @relation(fields: [dispatchId], references: [id], onDelete: Cascade)
+  image Bytes
+  createdAt DateTime @default(now()) @db.Timestamptz
+  @@index([dispatchId])
+}
+
+model EgyptOrderUpdate {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  dispatchId String @db.Uuid
+  dispatch Dispatch @relation(fields: [dispatchId], references: [id], onDelete: Cascade)
+  kind String
+  createdAt DateTime @default(now()) @db.Timestamptz
+  @@index([dispatchId, createdAt])
+}
+
+model EgyptServiceSettings {
+  id Int @id
+  acceptingOrders Boolean @default(true)
+  areaAr String @default("مدينة منوف")
+  areaEn String @default("Menouf city")
+  hoursAr String?
+  hoursEn String?
+  supportPhone String?
+}
+
+model EgyptPhoneChallenge {
+  phone String @id
+  digest String
+  expiresAt DateTime @db.Timestamptz
+  attempts Int @default(0)
+}
+model EgyptOtpSend {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  phone String
+  clientKey String
+  createdAt DateTime @default(now()) @db.Timestamptz
+  @@index([phone,createdAt])
+  @@index([clientKey,createdAt])
+  @@index([createdAt])
 }

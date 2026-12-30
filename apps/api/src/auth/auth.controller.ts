@@ -1,5 +1,7 @@
 import { Roles } from './roles.decorator';
-import { DeliveryAccount, DriverReset } from './auth.dto';
+import { DeliveryAccount, DriverReset, PhoneCode, PhoneLogin, PhoneRegistration } from './auth.dto';
+import { phoneRegistrationEnabled, sendPhoneCode, registerPhone, verifiedPhoneEmail } from './phone-registration';
+import type { Request } from 'express';
 import {
   Controller,
   Post,
@@ -16,6 +18,15 @@ import { RolesGuard, AuthRequest } from './roles.guard';
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
+  @Get('phone-registration') phoneRegistration() { return {enabled:phoneRegistrationEnabled()}; }
+  @Post('phone-code') phoneCode(@Body() body:PhoneCode,@Req() request:Request) {
+    const client=request.header('x-mw-client')||request.ip||'unknown';
+    return sendPhoneCode(body.phone,client);
+  }
+  @Post('phone-register') phoneRegister(@Body() body:PhoneRegistration) { return registerPhone(body); }
+  @Post('phone-login') async phoneLogin(@Body() body:PhoneLogin) {
+    return this.authService.login(await verifiedPhoneEmail(body.phone),body.password);
+  }
   @Post('register') register(@Body() body: RegisterDto) {
     return this.authService.register(body);
   }

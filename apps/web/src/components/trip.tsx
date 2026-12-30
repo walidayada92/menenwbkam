@@ -37,8 +37,7 @@ export function Trip({
   refresh: () => void;
 }) {
   const id = item.trip!;
-  const priceApproved = !item.pricingStatus || item.pricingStatus === "LEGACY" || item.pricingStatus === "APPROVED";
-  const live = sharing === id && !item.done && priceApproved;
+  const live = sharing === id && !item.done && !item.cancelledAt;
   const [error, say] = useState("");
   const [eta, setEta] = useState(30);
   const [busy, lock] = useState(false);
@@ -137,7 +136,7 @@ export function Trip({
     });
   const steps = [
     t("تم الطلب", "Placed"),
-    t("قبِل المندوب الطلب", "Driver accepted"),
+    item.shoppingAt ? t("المندوب يتسوق", "Driver shopping") : t("قبِل المندوب الطلب", "Driver accepted"),
     t("في الطريق", "On the way"),
     t("تم التسليم", "Delivered"),
   ];
@@ -159,7 +158,7 @@ export function Trip({
     : 0;
   const status = [
     t("بانتظار قبول المندوب", "Waiting for a driver"),
-    t("قبل المندوب طلبك", "Driver accepted your order"),
+    item.shoppingAt ? t("جاري شراء طلباتك", "Shopping for your order") : t("قبل المندوب طلبك", "Driver accepted your order"),
     t("طلبك في الطريق", "Your order is on the way"),
     steps[3],
   ];
@@ -182,6 +181,7 @@ export function Trip({
       ))}
     </ol>
   );
+  if(item.cancelledAt) return <div className="order-cancelled" role="status">{t("تم إلغاء الطلب", "Order cancelled")}</div>;
   if (item.done)
     return (
       <details className={styles.past}>
@@ -196,7 +196,7 @@ export function Trip({
       <div className={styles.top}>
         <div>
           <strong role="status">{driver ? steps[stage] : status[stage]}</strong>
-          {!priceApproved ? <small>{t("بانتظار تأكيد السعر", "Waiting for price confirmation")}</small> : arrival && remaining > 0 ? (
+          {arrival && remaining > 0 ? (
             <div className={styles.arrival}>
               <bdi>{clock(arrival)}</bdi>
               <span>{t("الوصول المتوقع", "Estimated arrival")}</span>
@@ -217,7 +217,7 @@ export function Trip({
             </small>
           )}
         </div>
-        {priceApproved && remaining > 0 && (
+        {remaining > 0 && (
           <div className={styles.duration}>
             ≈ {remaining}
             <small>{t("دقيقة", "min")}</small>
@@ -304,8 +304,10 @@ export function Trip({
           </button>
         </>
       )}
-      {driver && item.assigned && !item.done && priceApproved && (
+      {driver && item.assigned && !item.done && (
+
         <>
+          {!item.shoppingAt && !item.departedAt && <button disabled={busy} onClick={() => change("shop")}>{t("بدء الشراء", "Start shopping")}</button>}
           {!item.departedAt && (
             <button disabled={busy} onClick={() => change("depart")}>
               {t("بدء التوصيل", "Start delivery")}
@@ -328,8 +330,9 @@ export function Trip({
               ? t("إيقاف مشاركة الموقع", "Stop sharing location")
               : t("مشاركة موقعي", "Share my location")}
           </button>
+          {item.orderMode === "DIRECT" && !item.actualPriceAt && <small>{t("سجّل إجمالي الفاتورة ورسوم التوصيل قبل تأكيد التسليم.", "Record the actual bill and delivery fee before marking delivered.")}</small>}
           <button
-            disabled={busy}
+            disabled={busy || (item.orderMode === "DIRECT" && (!item.departedAt || !item.actualPriceAt))}
             onClick={() => {
               if (confirm(t("تأكيد تسليم الطلب؟", "Confirm delivery?")))
                 void change("complete");
