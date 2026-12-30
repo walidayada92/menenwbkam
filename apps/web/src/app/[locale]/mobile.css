@@ -1096,3 +1096,119 @@ main:has(.staff-view, .signin) + nav {
 .order-items summary {cursor:pointer;font-weight:700;padding-block:12px;border-top:1px solid var(--line);color:#10624e}
 .order-items .history-line {margin-bottom:10px}
 .orders article {grid-template-columns:minmax(0,1fr)}
+
+/* Local restaurant and bakery directory */
+.merchant-shelf {
+  gap: 14px;
+}
+.merchant-shelf .merchant-card {
+  flex: 0 0 clamp(195px, 23vw, 245px);
+  scroll-snap-align: start;
+}
+.merchant-card {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: white;
+  text-align: start;
+  box-shadow: 0 3px 12px #073f3609;
+}
+.merchant-card:hover {
+  border-color: #91c6b3;
+}
+.merchant-artwork {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1.75;
+  overflow: hidden;
+  isolation: isolate;
+}
+.merchant-artwork > span {
+  font-size: clamp(2.5rem, 7vw, 4rem);
+}
+.merchant-artwork .merchant-cover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.merchant-artwork .merchant-logo {
+  position: absolute;
+  inset-inline-start: 9px;
+  bottom: 8px;
+  width: 56px;
+  height: 56px;
+  border: 3px solid white;
+  border-radius: 13px;
+  object-fit: contain;
+  background: white;
+  box-shadow: 0 3px 12px #102b2655;
+}
+.merchant-artwork img[hidden] {
+  display: none;
+}
+.merchant-card-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  flex: 1;
+  padding: 11px 12px 13px;
+  overflow-wrap: anywhere;
+}
+.merchant-card-info strong {
+  font-size: 1rem;
+  line-height: 1.4;
+  flex: 1;
+}
+.merchant-card-info span {
+  color: var(--muted);
+  font-weight: 500;
+  font-size: .78rem;
+}
+.merchant-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  padding-bottom: 12px;
+}
+.merchant-menu-header {
+  border: 1px solid var(--line);
+  margin: 8px 0 18px;
+  border-radius: 20px;
+  overflow: hidden;
+}
+.merchant-menu-header .merchant-artwork {
+  aspect-ratio: 3.4;
+  min-height: 118px;
+  max-height: 215px;
+}
+.merchant-menu-header .merchant-logo {
+  width: 72px;
+  height: 72px;
+  inset-inline-start: 14px;
+  bottom: 12px;
+}
+.merchant-menu-header .line {
+  margin: 0;
+  padding: 14px;
+}
+.merchant-menu-header h1 { overflow-wrap: anywhere; }
+.merchant-menu-header small { flex-shrink: 0; }
+.merchant-search-results { margin-bottom: 18px; }
+@media (max-width: 900px) {
+  .merchant-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 680px) {
+  .merchant-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .merchant-shelf .merchant-card { flex-basis: 54%; min-width: 170px; }
+  .merchant-card-info { padding: 10px; }
+  .merchant-card-info strong { font-size: .91rem; }
+  .merchant-grid .merchant-logo { width: 43px; height: 43px; bottom: 5px; inset-inline-start: 5px; }
+}

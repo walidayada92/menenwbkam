@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Quantity, type Controls } from "./cart";
 import { sectionName } from "./sections";
 import { departments, groupOf, illustration, normalize } from "./departments";
+import { groupMerchantMenus, merchantName, type MerchantMenu } from "./merchant-catalog";
 export type Item = {
   trip?: string;
   assigned?: boolean;
@@ -56,6 +57,26 @@ export function Welcome({
     </div>
   );
 }
+type IndexedItem = { item: Item; group: ReturnType<typeof groupOf>; text: string };
+type StoreMenu = MerchantMenu<IndexedItem>;
+
+function MerchantArtwork({ menu }: { menu: StoreMenu }) {
+  const group = groupOf(menu.section);
+  return (
+    <div className="merchant-artwork" style={{ backgroundColor: group.color }}>
+      <span aria-hidden="true">{group.icon}</span>
+      {menu.media?.cover && (
+        <img className="merchant-cover" src={menu.media.cover} alt="" loading="lazy"
+          onError={(e) => { e.currentTarget.hidden = true; }} />
+      )}
+      {menu.media?.logo && (
+        <img className="merchant-logo" src={menu.media.logo} alt="" loading="lazy"
+          onError={(e) => { e.currentTarget.hidden = true; }} />
+      )}
+    </div>
+  );
+}
+
 export function Market({
   items,
   ar,
@@ -110,7 +131,10 @@ export function Market({
   const groups = useMemo(
     () =>
       departments
-        .map((d) => ({ ...d, rows: index.filter((x) => x.group === d) }))
+        .map((d) => {
+          const rows = index.filter((x) => x.group === d);
+          return { ...d, rows, menus: groupMerchantMenus(rows, (x) => x.item.section) };
+        })
         .filter((g) => g.rows.length),
     [index],
   );
@@ -122,7 +146,20 @@ export function Market({
       (!category || x.item.section === category) &&
       words.every((w) => x.text.includes(w)),
   );
+  const selectedMenu = active?.menus.find((menu) => menu.section === category);
+  const merchantDirectory = Boolean(active?.menus.length && !category);
+  const directoryMenus = merchantDirectory
+    ? (active?.menus ?? []).filter((menu) =>
+        menu.rows.some((row) => words.every((word) => row.text.includes(word))),
+      )
+    : [];
+  const searchMenus = !active && query.trim()
+    ? groups.flatMap((group) => group.menus).filter((menu) =>
+        words.every((word) => normalize(menu.name).includes(word)),
+      )
+    : [];
   const nf = new Intl.NumberFormat(ar ? "ar-EG" : "en-EG");
+
   function choose(name: string) {
     setDept(name);
     setCategory("");
@@ -130,11 +167,32 @@ export function Market({
     setQuery("");
     window.scrollTo(0, 0);
   }
+  function openMenu(menu: StoreMenu) {
+    setDept(groupOf(menu.section).en);
+    setCategory(menu.section);
+    setQuery("");
+    setLimit(36);
+    window.scrollTo(0, 0);
+  }
   useEffect(() => {
     const home = () => choose("");
     window.addEventListener("market-home", home);
     return () => window.removeEventListener("market-home", home);
   }, []);
+
+  function merchantCard(menu: StoreMenu) {
+    return (
+      <button key={menu.section} className="merchant-card" type="button"
+        aria-label={t("عرض قائمة ", "View menu for ") + menu.name}
+        onClick={() => openMenu(menu)}>
+        <MerchantArtwork menu={menu} />
+        <div className="merchant-card-info">
+          <strong dir="auto">{menu.name}</strong>
+          <span>{nf.format(menu.rows.length)} {t("صنف بالقائمة", "menu items")}</span>
+        </div>
+      </button>
+    );
+  }
   function card({ item, group }: (typeof index)[number]) {
     return (
       <article key={item.id} className="product">
@@ -154,7 +212,9 @@ export function Market({
             />
           )}
         </div>
-        <small dir="auto">{sectionName(item.section || "", ar)}</small>
+        {!selectedMenu && (
+          <small dir="auto">{merchantName(item.section) ?? sectionName(item.section || "", ar)}</small>
+        )}
         <strong dir="auto">{(!ar && item.alternate) || item.title}</strong>
         <Quantity item={item} cart={cart} />
       </article>
@@ -171,10 +231,9 @@ export function Market({
         <input
           type="search"
           aria-label={t("بحث", "Search")}
-          placeholder={t(
-            "دور على منتج بالاسم أو الباركود",
-            "Search products or barcodes",
-          )}
+          placeholder={selectedMenu
+            ? t("دور على أكلة في القائمة", "Search this menu")
+            : t("دور على منتج أو مطعم أو باركود", "Search products, restaurants or barcodes")}
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
@@ -202,6 +261,19 @@ export function Market({
             ))}
           </div>
           {groups.map((d) => {
+            if (d.menus.length) {
+              return (
+                <section key={d.en}>
+                  <div className="line">
+                    <h2>{ar ? d.ar : d.en}</h2>
+                    <button onClick={() => choose(d.en)}>
+                      {t("عرض الكل", "See all")} {ar ? "←" : "→"}
+                    </button>
+                  </div>
+                  <div className="shelf merchant-shelf">{d.menus.map(merchantCard)}</div>
+                </section>
+              );
+            }
             const sections = Array.from(
               new Set(d.rows.map((x) => x.item.section)),
             );
@@ -229,22 +301,27 @@ export function Market({
         </>
       ) : (
         <>
-          <button className="back" onClick={() => choose("")}>
-            {t("→ كل الأقسام", "← All departments")}
+          <button className="back" onClick={() => choose(selectedMenu && active ? active.en : "")}>
+            {selectedMenu && active
+              ? (ar ? "→ " + active.ar : "← " + active.en)
+              : t("→ كل الأقسام", "← All departments")}
           </button>
-          <div className="line">
-            <h1>
-              {active
-                ? ar
-                  ? active.ar
-                  : active.en
-                : t("نتائج البحث", "Search results")}
-            </h1>
-            <small>
-              {nf.format(results.length)} {t("منتج", "products")}
-            </small>
-          </div>
-          {active && (
+          {selectedMenu && (
+            <div className="merchant-menu-header">
+              <MerchantArtwork menu={selectedMenu} />
+              <div className="line">
+                <h1 dir="auto">{selectedMenu.name}</h1>
+                <small>{nf.format(results.length)} {t("صنف بالقائمة", "menu items")}</small>
+              </div>
+            </div>
+          )}
+          {!selectedMenu && (
+            <div className="line">
+              <h1>{active ? (ar ? active.ar : active.en) : t("نتائج البحث", "Search results")}</h1>
+              <small>{nf.format(merchantDirectory ? directoryMenus.length : results.length)} {merchantDirectory ? t("محل", "stores") : t("منتج", "products")}</small>
+            </div>
+          )}
+          {active && !active.menus.length && (
             <div className="chips">
               {[
                 "",
@@ -265,19 +342,34 @@ export function Market({
               ))}
             </div>
           )}
-          <div className="grid">{results.slice(0, limit).map(card)}</div>
-          {!results.length && (
-            <p role="status">
-              {t(
-                "مفيش نتائج. جرّب اسم تاني أو اختار قسم مختلف.",
-                "No matches. Try another name or department.",
+          {merchantDirectory ? (
+            <>
+              <div className="merchant-grid">{directoryMenus.map(merchantCard)}</div>
+              {!directoryMenus.length && <p role="status">{t("مفيش مطاعم أو محلات مطابقة للبحث.", "No matching stores.")}</p>}
+            </>
+          ) : (
+            <>
+              {searchMenus.length > 0 && (
+                <section className="merchant-search-results">
+                  <div className="line"><h2>{t("مطاعم ومحلات مطابقة", "Matching restaurants & stores")}</h2></div>
+                  <div className="shelf merchant-shelf">{searchMenus.map(merchantCard)}</div>
+                </section>
               )}
-            </p>
-          )}
-          {results.length > limit && (
-            <button className="more" onClick={() => setLimit(limit + 36)}>
-              {t("عرض المزيد", "Show more")}
-            </button>
+              <div className="grid">{results.slice(0, limit).map(card)}</div>
+              {!results.length && !searchMenus.length && (
+                <p role="status">
+                  {t(
+                    "مفيش نتائج. جرّب اسم تاني أو اختار قسم مختلف.",
+                    "No matches. Try another name or department.",
+                  )}
+                </p>
+              )}
+              {results.length > limit && (
+                <button className="more" onClick={() => setLimit(limit + 36)}>
+                  {t("عرض المزيد", "Show more")}
+                </button>
+              )}
+            </>
           )}
         </>
       )}
