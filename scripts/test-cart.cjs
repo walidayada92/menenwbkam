@@ -24,6 +24,7 @@ await c.query(`INSERT INTO "EgyptProduct"(id,title,section,source,"soldByWeight"
  ('manual','بطيخ اصفر وزن متوسط وزن القطعه 2.5كيلو','Fruit','{}',true)`);
 await c.query(`UPDATE "EgyptProduct" SET "weightStepGrams"=500 WHERE id='manual'`);
 await c.query(readFileSync("packages/database/prisma/migrations/20261230030000_egypt_average_piece_weights/migration.sql","utf8"));
+await c.query(readFileSync("packages/database/prisma/migrations/20261230040000_egypt_estimate_quotes/migration.sql","utf8"));
 assert.deepEqual((await c.query(`SELECT id,"soldByWeight","weightStepGrams" FROM "EgyptProduct" WHERE id IN ('yellow-melon','cantaloupe','pack','manual') ORDER BY id`)).rows,[
  {id:'cantaloupe',soldByWeight:true,weightStepGrams:750},
  {id:'manual',soldByWeight:true,weightStepGrams:500},
@@ -73,7 +74,20 @@ assert.equal(accepted.driverName,'Ali');
 assert.equal(accepted.departedAt,null);
 assert.equal(accepted.gps,null);
 await assert.rejects(api.trip(rival,trip,{action:"depart"}),e=>e.status===409);
+assert.equal(accepted.pricingStatus,"PENDING");
+await assert.rejects(api.trip(courier,trip,{action:"depart"}),e=>e.status===409);
+await assert.rejects(api.trip(courier,trip,{action:"complete"}),e=>e.status===409);
+await assert.rejects(api.quote(rival,trip,{productTotalPiasters:12000,deliveryFeePiasters:2000}),e=>e.status===409);
+await api.quote(courier,trip,{productTotalPiasters:12000,deliveryFeePiasters:2000});
+assert.equal((await api.deliveries(req))[0].quoteVersion,1);
+await assert.rejects(api.quoteResponse(other,trip,{version:1,approved:true}),e=>e.status===409);
+await api.quoteResponse(req,trip,{version:1,approved:false});
+await assert.rejects(api.trip(courier,trip,{action:"depart"}),e=>e.status===409);
+await api.quote(courier,trip,{productTotalPiasters:11000,deliveryFeePiasters:2000});
+await assert.rejects(api.quoteResponse(req,trip,{version:1,approved:true}),e=>e.status===409);
+await api.quoteResponse(req,trip,{version:2,approved:true});
 await api.trip(courier,trip,{action:"depart"});
+await assert.rejects(api.quote(courier,trip,{productTotalPiasters:11000,deliveryFeePiasters:2000}),e=>e.status===409);
 const departed=(await api.deliveries(req))[0];
 assert.ok(departed.departedAt);
 
@@ -113,7 +127,11 @@ const list=await api.deliveries(req);
 assert.equal(list.length,1);
 assert.deepEqual(list[0].lines,[{title:"Bread",quantity:3},{title:"Milk",quantity:1}]);
 assert.deepEqual(await api.deliveries({user:{sub:"b"}}),[]);
-assert(!JSON.stringify(list).includes("price"));
+assert.equal(list[0].pricingStatus,"APPROVED");
+assert.equal(list[0].quotedProductPiasters,11000);
+assert.equal(list[0].deliveryFeePiasters,2000);
+assert.ok(list[0].priceApprovedAt);
+assert.ok(list[0].lines.every(line=>line.estimatedPiasters==null));
 await c.query(`UPDATE "EgyptProduct" SET title='خبز',source='{"name":"Bread","altname":"Bread","importAltname":""}' WHERE id='1'`);
 const history=await api.deliveries(req);
 assert.deepEqual(history[0].lines.find(line=>line.quantity===3),{title:"خبز",alternate:"Bread",quantity:3});
@@ -145,7 +163,20 @@ assert.deepEqual((await api.deliveries({user:{sub:"driver",role:"DELIVERY"}})).f
 await c.query(`UPDATE "EgyptProduct" SET "weightStepGrams"=1000, "soldByWeight"=false WHERE id='weight'`);
 await api.checkout(req,weighed);
 assert.equal((await api.deliveries(req)).find(o=>o.id===weighed.id).lines[0].weightGrams,750);
-console.log("Weight validation, mixed cart, historical weights and retries passed");
+const {EgyptAdminController}=require("../apps/api/dist/egypt-admin.controller");
+const admin=new EgyptAdminController();
+await admin.saleMode("weight",{soldByWeight:true,weightStepGrams:250});
+await admin.price("weight",{pricePiasters:8000,priceFrom:false});
+await admin.price("2",{pricePiasters:1000,priceFrom:true});
+const priced={...weighed,id:randomUUID()};
+await api.checkout(req,priced);
+const pricedHistory=()=>api.deliveries(req).then(orders=>orders.find(o=>o.id===priced.id));
+assert.deepEqual((await pricedHistory()).lines,[{title:"Apples",quantity:1,weightGrams:750,estimatedPiasters:6000},{title:"Milk",quantity:2,estimatedPiasters:2000,estimateFrom:true}]);
+await admin.price("weight",{pricePiasters:10000,priceFrom:false});
+assert.equal((await pricedHistory()).lines[0].estimatedPiasters,6000);
+await admin.saleMode("weight",{soldByWeight:false});
+assert.equal((await api.products()).find(p=>p.id==="weight").pricePiasters,null);
+console.log("Weight validation, mixed cart, historical weights and retries passed; estimate snapshots and quote approval covered");
 }finally{await c.end();await prisma.$disconnect()}
 }
 run().catch(e=>{console.error(e);process.exitCode=1})

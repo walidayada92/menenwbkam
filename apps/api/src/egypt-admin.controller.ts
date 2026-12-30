@@ -12,6 +12,10 @@ import {
 } from '@nestjs/common';
 import {
   IsBoolean,
+  IsInt,
+  Min,
+  Max,
+  ValidateIf,
   IsOptional,
   IsString,
   Matches,
@@ -37,7 +41,13 @@ class SaleMode {
   @IsBoolean() soldByWeight!: boolean;
   @IsOptional() @IsIn(weightSteps) weightStepGrams?: number;
 }
+class PriceEdit {
+  @ValidateIf((_, value) => value !== null) @IsInt() @Min(1) @Max(100000000) pricePiasters!: number | null;
+  @IsBoolean() priceFrom!: boolean;
+}
 class NewProduct extends Visibility {
+  @IsOptional() @IsInt() @Min(1) @Max(100000000) pricePiasters?: number | null;
+  @IsOptional() @IsBoolean() priceFrom?: boolean;
   @IsOptional() @IsBoolean() soldByWeight?: boolean;
   @IsOptional() @IsIn(weightSteps) weightStepGrams?: number;
   @trim() @IsString() @Matches(/[ء-ي]/) @MaxLength(200) title!: string;
@@ -51,11 +61,13 @@ class NewProduct extends Visibility {
 @Roles('ADMIN')
 export class EgyptAdminController {
   @Get() list() {
-    return prisma.$queryRaw`SELECT id,section,title,image,enabled,"soldByWeight","weightStepGrams",source->'menouf' AS menouf,source->>'altname' AS alternate,source->>'barcode' AS barcode FROM "EgyptProduct" WHERE "deletedAt" IS NULL ORDER BY section,title,id`;
+    return prisma.$queryRaw`SELECT id,section,title,image,enabled,"soldByWeight","weightStepGrams",CASE WHEN "priceUpdatedAt" IS NOT NULL AND price > 0 THEN round(price*100)::int END AS "pricePiasters","priceUpdatedAt","priceFrom",source->'menouf' AS menouf,source->>'altname' AS alternate,source->>'barcode' AS barcode FROM "EgyptProduct" WHERE "deletedAt" IS NULL ORDER BY section,title,id`;
   }
   @Post() async create(@Body() data: NewProduct) {
     const id = randomUUID();
     const weightStepGrams = data.weightStepGrams ?? (await prisma.$queryRaw<{ step: number }[]>`SELECT egypt_suggest_weight_step(${data.title},${data.alternate}) AS step`)[0].step;
+    const priceUpdatedAt = data.pricePiasters == null ? null : new Date();
+    const priceFrom = priceUpdatedAt !== null && !!data.priceFrom;
     await prisma.egyptProduct.create({
       data: {
         id,
@@ -64,6 +76,9 @@ export class EgyptAdminController {
         enabled: data.enabled,
         soldByWeight: data.soldByWeight ?? false,
         weightStepGrams,
+        price: data.pricePiasters == null ? null : (data.pricePiasters / 100).toFixed(2),
+        priceUpdatedAt,
+        priceFrom,
         source: {
           name: data.title,
           altname: data.alternate,
@@ -71,7 +86,7 @@ export class EgyptAdminController {
         },
       },
     });
-    return { id, ...data, soldByWeight: data.soldByWeight ?? false, weightStepGrams };
+    return { id, ...data, soldByWeight: data.soldByWeight ?? false, weightStepGrams, priceUpdatedAt, priceFrom };
   }
   @Post(':id/menouf')
   async assign(@Param('id') id: string, @Body() data: Listings) {
@@ -80,12 +95,25 @@ export class EgyptAdminController {
     if (!count) throw new NotFoundException();
     return data;
   }
-  @Post(':id/sale-mode') async saleMode(@Param('id') id: string, @Body() data: SaleMode) {
-    const [result] = await prisma.egyptProduct.updateManyAndReturn({
+  @Post(':id/price') async price(@Param('id') id: string, @Body() data: PriceEdit) {
+    const priceUpdatedAt = data.pricePiasters === null ? null : new Date();
+    const priceFrom = priceUpdatedAt !== null && data.priceFrom;
+    const result = await prisma.egyptProduct.updateMany({
       where: { id, deletedAt: null },
-      data: { soldByWeight: data.soldByWeight, ...(data.weightStepGrams == null ? {} : { weightStepGrams: data.weightStepGrams }) },
-      select: { id: true, soldByWeight: true, weightStepGrams: true },
+      data: { price: data.pricePiasters === null ? null : (data.pricePiasters / 100).toFixed(2), priceUpdatedAt, priceFrom },
     });
+    if (!result.count) throw new NotFoundException();
+    return { id, pricePiasters: data.pricePiasters, priceUpdatedAt, priceFrom };
+  }
+  @Post(':id/sale-mode') async saleMode(@Param('id') id: string, @Body() data: SaleMode) {
+    const [result] = await prisma.$queryRaw<Record<string, unknown>[]>`UPDATE "EgyptProduct" SET
+      "weightStepGrams"=coalesce(${data.weightStepGrams ?? null}::int,"weightStepGrams"),
+      price=CASE WHEN "soldByWeight"<> ${data.soldByWeight} THEN NULL ELSE price END,
+      "priceUpdatedAt"=CASE WHEN "soldByWeight"<> ${data.soldByWeight} THEN NULL ELSE "priceUpdatedAt" END,
+      "priceFrom"=CASE WHEN "soldByWeight"<> ${data.soldByWeight} THEN false ELSE "priceFrom" END,
+      "soldByWeight"=${data.soldByWeight}
+      WHERE id=${id} AND "deletedAt" IS NULL
+      RETURNING id,"soldByWeight","weightStepGrams",CASE WHEN "priceUpdatedAt" IS NOT NULL AND price > 0 THEN round(price*100)::int END AS "pricePiasters","priceUpdatedAt","priceFrom"`;
     if (!result) throw new NotFoundException();
     return result;
   }

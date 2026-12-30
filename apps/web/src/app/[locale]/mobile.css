@@ -1212,3 +1212,23 @@ main:has(.staff-view, .signin) + nav {
   .merchant-card-info strong { font-size: .91rem; }
   .merchant-grid .merchant-logo { width: 43px; height: 43px; bottom: 5px; inset-inline-start: 5px; }
 }
+
+/* Estimated pricing and order approval */
+.product-estimate { display:grid; gap:3px; margin:6px 0; }
+.product-estimate .estimate-price, .estimate-price { color:#176745; font-weight:700; font-size:.87rem; line-height:1.4; }
+.product-estimate small, .estimate-date { color:#64748b; font-size:.72rem; line-height:1.4; }
+.cart-estimates, .quote-panel { border:1px solid #d9e5dd; background:#f5faf7; border-radius:12px; padding:12px; display:grid; gap:9px; margin:10px 0; color:#193a2c; }
+.cart-estimates > div, .quote-row { display:flex; justify-content:space-between; align-items:baseline; gap:12px; font-size:.9rem; }
+.cart-estimates strong, .quote-row strong { text-align:end; }
+.cart-estimates p,.quote-panel p { margin:0; font-size:.82rem; line-height:1.5; }
+.quote-panel h3 { margin:0; font-size:1rem; }
+.quote-total { border-top:1px solid #c9dbcf; padding-top:9px; font-size:1rem; }
+.quote-actions { display:flex; gap:8px; flex-wrap:wrap; }
+.quote-form { display:grid; gap:8px; padding-top:8px; }
+.quote-form label { display:grid; gap:4px; font-size:.85rem; }
+.quote-form input { width:100%; box-sizing:border-box; padding:9px; border:1px solid #c4d5cc; background:white; color:#193a2c; border-radius:8px; }
+.quote-panel button { border:0; border-radius:9px; padding:10px 12px; background:#176745; color:white; font-weight:700; cursor:pointer; }
+.quote-panel button:disabled { opacity:.6; }
+.quote-actions button:last-child { background:white; color:#193a2c; border:1px solid #c4d5cc; }
+.quote-panel summary { cursor:pointer; font-weight:700; }
+.history-line .estimate-price { text-align:end; }

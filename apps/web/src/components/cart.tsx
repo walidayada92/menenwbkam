@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { AddressPicker, type Destination } from "./address-picker";
 import { api } from "@/lib/api";
 import { Market, type Item } from "./market";
+import { lineEstimate, estimateText, summarizeEstimates } from "./pricing";
 
 type Basket = { id: string; counts: Record<string, number>; weights: Record<string, number> };
 const validWeight = (g: number) => Number.isInteger(g) && g >= 1 && g <= 50000;
@@ -130,6 +131,9 @@ export function Shopping({
     : weights[i.id] > 0);
   const mismatchIds = new Set(mismatches.map(i => i.id));
   const lines = items.filter(i => !mismatchIds.has(i.id) && (i.soldByWeight ? validPortion(i, weights[i.id]) : counts[i.id] > 0));
+  const priceSummary = summarizeEstimates(lines.map(i => ({
+    estimatedPiasters: lineEstimate(i, counts[i.id] ?? 1, weights[i.id]), estimateFrom: i.priceFrom
+  })));
   const total = lines.reduce((sum, i) => sum + (i.soldByWeight ? weights[i.id] / stepOf(i) : counts[i.id]), 0);
   useEffect(() => {
     try {
@@ -258,6 +262,7 @@ export function Shopping({
                 <strong dir="auto">
                   {(!ar && item.alternate) || item.title}
                 </strong>
+                <span className="estimate-price">{estimateText(lineEstimate(item, counts[item.id] ?? 1, weights[item.id]), item.priceFrom, ar)}</span>
                 <button
                   disabled={busy}
                   className="remove-item"
@@ -269,6 +274,13 @@ export function Shopping({
               <Quantity item={item} cart={cart} />
             </div>
           ))}
+          {total > 0 && <div className="cart-estimates">
+            <div><span>{priceSummary.unknownCount ? t("إجمالي المنتجات ذات السعر المعروف", "Subtotal of priced products") : t("إجمالي المنتجات التقريبي", "Estimated products subtotal")}</span>
+              <strong>{priceSummary.knownCount ? estimateText(priceSummary.knownSubtotal, !!priceSummary.fromCount, ar) : t("غير محدد", "Not yet known")}</strong></div>
+            {!!priceSummary.unknownCount && <small>{priceSummary.unknownCount} {t("منتج بدون سعر مؤكد", "item(s) without an estimate")}</small>}
+            <div><span>{t("التوصيل", "Delivery")}</span><strong>{t("يُحدد عند تأكيد الطلب", "Set on order confirmation")}</strong></div>
+            <p>{t("الأسعار تقريبية وقد تتغير. سيُرسل لك المندوب السعر النهائي شامل التوصيل للموافقة قبل الشراء.", "Prices are estimates and may change. The driver will send the final total including delivery for approval before shopping.")}</p>
+          </div>}
           {total > 0 && (
             <button
               className="address-summary"
@@ -306,7 +318,7 @@ export function Shopping({
                 ? t("جارٍ الإرسال…", "Submitting…")
                 : !address
                   ? t("متابعة إلى العنوان", "Continue to address")
-                  : t("متابعة وإرسال الطلب", "Proceed & place order")}
+                  : t("إرسال الطلب لتأكيد السعر", "Request final price")}
             </button>
           )}
           <button disabled={busy} onClick={() => dialog.current?.close()}>

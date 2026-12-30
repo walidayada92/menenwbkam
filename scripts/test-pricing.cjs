@@ -1,0 +1,14 @@
+const assert=require("node:assert/strict");
+const {lineEstimate,parseEgp,summarizeEstimates,estimateText}=require("../apps/web/src/components/pricing.ts");
+assert.equal(lineEstimate({soldByWeight:true,pricePiasters:8000},1,125),1000);
+assert.equal(lineEstimate({soldByWeight:true,pricePiasters:2400},1,2500),6000);
+assert.equal(lineEstimate({pricePiasters:1500},3),4500);
+assert.equal(lineEstimate({},1),null);
+assert.deepEqual(summarizeEstimates([{estimatedPiasters:1000},{estimatedPiasters:4500,estimateFrom:true},{}]),{knownSubtotal:5500,knownCount:2,unknownCount:1,fromCount:1});
+assert.equal(parseEgp("12.35"),1235);
+assert.equal(parseEgp("0"),0);
+assert.equal(parseEgp(""),null);
+assert.throws(()=>parseEgp("-1"));
+assert.throws(()=>parseEgp("1.234"));
+assert.match(estimateText(1200,true,false),/^From /);
+console.log("Price arithmetic and unknown/starting-from handling passed");

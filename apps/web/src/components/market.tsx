@@ -1,10 +1,17 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { Quantity, type Controls } from "./cart";
+import { Quantity, formatWeight, type Controls } from "./cart";
+import { lineEstimate, estimateText, priceDate, type EstimateProduct } from "./pricing";
 import { sectionName } from "./sections";
 import { departments, groupOf, illustration, normalize } from "./departments";
 import { groupMerchantMenus, merchantName, type MerchantMenu } from "./merchant-catalog";
-export type Item = {
+export type Item = EstimateProduct & {
+  pricingStatus?: "LEGACY" | "PENDING" | "QUOTED" | "APPROVED" | "REJECTED";
+  quoteVersion?: number;
+  quotedProductPiasters?: number | null;
+  deliveryFeePiasters?: number | null;
+  quotedAt?: string | null;
+  priceApprovedAt?: string | null;
   trip?: string;
   assigned?: boolean;
   acceptedAt?: string;
@@ -25,7 +32,7 @@ export type Item = {
   createdAt?: string;
   soldByWeight?: boolean;
   weightStepGrams?: number;
-  lines?: { title: string; alternate?: string; quantity: number; weightGrams?: number }[];
+  lines?: { title: string; alternate?: string; quantity: number; weightGrams?: number; estimatedPiasters?: number; estimateFrom?: boolean }[];
   alternate?: string;
   barcode?: string;
 };
@@ -216,6 +223,11 @@ export function Market({
           <small dir="auto">{merchantName(item.section) ?? sectionName(item.section || "", ar)}</small>
         )}
         <strong dir="auto">{(!ar && item.alternate) || item.title}</strong>
+        <div className="product-estimate">
+          <span className="estimate-price">{estimateText(lineEstimate(item, 1, item.weightStepGrams ?? 1000), item.priceFrom, ar)}</span>
+          {item.pricePiasters != null && item.soldByWeight && <small>{t("لكل ", "Per ")}{formatWeight(item.weightStepGrams ?? 1000, ar)}</small>}
+          {item.priceUpdatedAt && <small className="estimate-date">{t("تحديث ", "Updated ")}{priceDate(item.priceUpdatedAt, ar)}</small>}
+        </div>
         <Quantity item={item} cart={cart} />
       </article>
     );

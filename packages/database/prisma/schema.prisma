@@ -599,6 +599,8 @@ model NotificationDelivery {
 }
 
 model EgyptProduct {
+  priceUpdatedAt DateTime? @db.Timestamptz(6)
+  priceFrom Boolean @default(false)
   soldByWeight Boolean @default(false)
   weightStepGrams Int @default(1000)
   enabled Boolean @default(true)
@@ -626,6 +628,7 @@ model EgyptAddress {
 }
 
 model EgyptDelivery {
+  priceFrom Boolean @default(false)
   mapPin String?
   customerPhone String?
   location String?
@@ -646,6 +649,12 @@ model EgyptDelivery {
 }
 
 model Dispatch {
+  pricingStatus String @default("LEGACY")
+  quoteVersion Int @default(0)
+  quotedProductPiasters Int?
+  deliveryFeePiasters Int?
+  quotedAt DateTime? @db.Timestamptz
+  priceApprovedAt DateTime? @db.Timestamptz
   id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   buyerId String
   buyer User @relation("Recipient", fields: [buyerId], references: [id], onDelete: Cascade)

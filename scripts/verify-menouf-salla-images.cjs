@@ -13,6 +13,12 @@ async function main() {
       'SELECT "weightStepGrams" AS grams, count(*)::int AS products FROM "EgyptProduct" WHERE "soldByWeight" AND "deletedAt" IS NULL GROUP BY 1 ORDER BY 1'
     );
     console.log("Weight portion verification:", JSON.stringify(portions));
+    const { rows: [prices] } = await client.query(`SELECT count(*)::int AS active, count(*) FILTER (WHERE "priceUpdatedAt" IS NOT NULL AND price IS NOT NULL)::int AS estimated,
+      count(*) FILTER (WHERE "priceUpdatedAt" IS NOT NULL AND source->>'source'='salla-public-menu')::int AS menus,
+      count(*) FILTER (WHERE "priceUpdatedAt" IS NOT NULL AND source->>'source' IS DISTINCT FROM 'salla-public-menu')::int AS grocery,
+      count(*) FILTER (WHERE "priceUpdatedAt" IS NOT NULL AND "priceFrom")::int AS starting_from
+      FROM "EgyptProduct" WHERE "deletedAt" IS NULL AND enabled AND jsonb_typeof(source->'menouf')='array' AND jsonb_array_length(source->'menouf')>0`);
+    console.log("Estimated price verification:", JSON.stringify(prices));
   } finally {
     await client.end();
   }

@@ -37,7 +37,8 @@ export function Trip({
   refresh: () => void;
 }) {
   const id = item.trip!;
-  const live = sharing === id && !item.done;
+  const priceApproved = !item.pricingStatus || item.pricingStatus === "LEGACY" || item.pricingStatus === "APPROVED";
+  const live = sharing === id && !item.done && priceApproved;
   const [error, say] = useState("");
   const [eta, setEta] = useState(30);
   const [busy, lock] = useState(false);
@@ -195,7 +196,7 @@ export function Trip({
       <div className={styles.top}>
         <div>
           <strong role="status">{driver ? steps[stage] : status[stage]}</strong>
-          {arrival && remaining > 0 ? (
+          {!priceApproved ? <small>{t("بانتظار تأكيد السعر", "Waiting for price confirmation")}</small> : arrival && remaining > 0 ? (
             <div className={styles.arrival}>
               <bdi>{clock(arrival)}</bdi>
               <span>{t("الوصول المتوقع", "Estimated arrival")}</span>
@@ -216,7 +217,7 @@ export function Trip({
             </small>
           )}
         </div>
-        {remaining > 0 && (
+        {priceApproved && remaining > 0 && (
           <div className={styles.duration}>
             ≈ {remaining}
             <small>{t("دقيقة", "min")}</small>
@@ -303,7 +304,7 @@ export function Trip({
           </button>
         </>
       )}
-      {driver && item.assigned && !item.done && (
+      {driver && item.assigned && !item.done && priceApproved && (
         <>
           {!item.departedAt && (
             <button disabled={busy} onClick={() => change("depart")}>

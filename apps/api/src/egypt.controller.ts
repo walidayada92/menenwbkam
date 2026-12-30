@@ -23,6 +23,7 @@ import {
   IsLatLong,
   IsOptional,
   IsInt,
+  IsBoolean,
   IsString,
   IsUUID,
   MaxLength,
@@ -77,6 +78,14 @@ class TripAction {
   @IsOptional() @IsInt() @Min(1) @Max(240) etaMinutes?: number;
   @IsOptional() @IsLatLong() @MaxLength(32) pin?: string;
 }
+class FinalQuote {
+  @IsInt() @Min(0) @Max(100000000) productTotalPiasters!: number;
+  @IsInt() @Min(0) @Max(100000000) deliveryFeePiasters!: number;
+}
+class QuoteResponse {
+  @IsInt() @Min(1) @Max(2147483647) version!: number;
+  @IsBoolean() approved!: boolean;
+}
 @Controller('egypt')
 @UseGuards(RolesGuard)
 @Roles('BUYER')
@@ -117,7 +126,7 @@ export class EgyptController {
   }
 
   @Get('products') products() {
-    return prisma.$queryRaw`SELECT id, section, title, image, "soldByWeight", "weightStepGrams", source->>'altname' AS alternate, source->>'barcode' AS barcode FROM "EgyptProduct" WHERE ${listed} ORDER BY section, title, id`;
+    return prisma.$queryRaw`SELECT id, section, title, image, "soldByWeight", "weightStepGrams", CASE WHEN "priceUpdatedAt" IS NOT NULL AND price > 0 THEN round(price*100)::int END AS "pricePiasters", "priceUpdatedAt", "priceFrom", source->>'altname' AS alternate, source->>'barcode' AS barcode FROM "EgyptProduct" WHERE ${listed} ORDER BY section, title, id`;
   }
 
   @Roles('ADMIN')
@@ -126,6 +135,33 @@ export class EgyptController {
     return prisma.$queryRaw`SELECT u.id,u.name,u.email,count(d.id)::int AS total,
     count(d."completedAt")::int AS completed FROM "User" u LEFT JOIN "Dispatch" d ON u.id=d."driverId"
     WHERE u.role='DELIVERY' GROUP BY u.id ORDER BY u.name,u.email`;
+  }
+
+  @Roles('DELIVERY')
+  @Post('trips/:id/quote')
+  async quote(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string, @Body() body: FinalQuote) {
+    const result = await prisma.dispatch.updateMany({
+      where: { id, driverId: req.user.sub, departedAt: null, completedAt: null,
+        pricingStatus: { in: ['PENDING', 'QUOTED', 'APPROVED', 'REJECTED'] } },
+      data: { pricingStatus: 'QUOTED', quoteVersion: { increment: 1 },
+        quotedProductPiasters: body.productTotalPiasters, deliveryFeePiasters: body.deliveryFeePiasters,
+        quotedAt: new Date(), priceApprovedAt: null },
+    });
+    if (!result.count) throw new ConflictException('Request unavailable');
+    return { updated: true };
+  }
+
+  @Roles('BUYER')
+  @Post('trips/:id/quote-response')
+  async quoteResponse(@Req() req: AuthRequest, @Param('id', ParseUUIDPipe) id: string, @Body() body: QuoteResponse) {
+    const result = await prisma.dispatch.updateMany({
+      where: { id, buyerId: req.user.sub, departedAt: null, completedAt: null,
+        pricingStatus: 'QUOTED', quoteVersion: body.version },
+      data: { pricingStatus: body.approved ? 'APPROVED' : 'REJECTED',
+        priceApprovedAt: body.approved ? new Date() : null },
+    });
+    if (!result.count) throw new ConflictException('Price quote has changed or is unavailable');
+    return { updated: true };
   }
 
   @Roles('DELIVERY')
@@ -146,7 +182,7 @@ export class EgyptController {
         SET "departedAt"=coalesce("departedAt",now()),
             pin=coalesce(${action === 'share' ? pin : null}::text,pin),
             "seenAt"=CASE WHEN ${action === 'share'} THEN now() ELSE "seenAt" END
-        WHERE id=${id}::uuid AND "driverId"=${driverId} AND "completedAt" IS NULL`;
+        WHERE id=${id}::uuid AND "driverId"=${driverId} AND "completedAt" IS NULL AND "pricingStatus" IN ('LEGACY','APPROVED')`;
       if (!updated) throw new ConflictException('Request unavailable');
       return { updated: true };
     }
@@ -159,6 +195,7 @@ export class EgyptController {
         driverId: action === 'accept' ? null : driverId,
         ...(action === 'stop' ? {} : { completedAt: null }),
         ...(action === 'estimate' ? { estimatedArrival: null } : {}),
+        ...(action === 'complete' ? { pricingStatus: { in: ['LEGACY', 'APPROVED'] } } : {}),
       },
       data:
         action === 'accept'
@@ -185,6 +222,9 @@ export class EgyptController {
     // Localize matching snapshots without replacing a historical product with a renamed one.
     return prisma.$queryRaw`WITH localized AS (
       SELECT t.id AS trip, t."seenAt",split_part(trim(courier.name),' ',1) AS "driverName",t."acceptedAt",t."estimatedArrival",t."departedAt",t."completedAt",t."driverId" IS NOT NULL AS assigned,t."completedAt" IS NOT NULL AS done,
+      coalesce(t."pricingStatus",'LEGACY') AS "pricingStatus",t."quoteVersion",t."quotedProductPiasters",t."deliveryFeePiasters",t."quotedAt",t."priceApprovedAt",
+      CASE WHEN t."pricingStatus" <> 'LEGACY' AND d.price IS NOT NULL THEN round(d.price * 100 * (CASE WHEN d."weightGrams" IS NULL THEN d.quantity::numeric ELSE d."weightGrams"::numeric / 1000 END)) END AS "estimatedPiasters",
+      CASE WHEN t."pricingStatus" <> 'LEGACY' AND d.price IS NOT NULL AND d."priceFrom" THEN true END AS "estimateFrom",
       CASE WHEN t."seenAt">now()-interval '90 seconds' THEN t.pin END AS gps,
       coalesce(d."orderId", d.id) AS id, d."createdAt",d."sellerId",d."customerPhone",d.location,d."mapPin", d."productId", d.quantity, d."weightGrams",
         CASE WHEN p.source ? 'importAltname' AND d.title = p.source->>'name'
@@ -197,8 +237,8 @@ export class EgyptController {
       WHERE CASE WHEN ${req.user.role === 'DELIVERY'} THEN t.id IS NOT NULL AND (t."driverId" IS NULL OR t."driverId"=${req.user.sub})
       ELSE d."sellerId"=${req.user.sub} END
     )
-    SELECT id,trip,assigned,done,gps,min("seenAt") AS "seenAt",min("driverName") AS "driverName",min("acceptedAt") AS "acceptedAt",min("estimatedArrival") AS "estimatedArrival",min("departedAt") AS "departedAt",min("completedAt") AS "completedAt",min("customerPhone") AS "customerPhone",min(location) AS location,min("mapPin") AS "mapPin", min(title) AS title, min("createdAt") AS "createdAt",
-      jsonb_agg(jsonb_strip_nulls(jsonb_build_object('title',title,'alternate',alternate,'quantity',quantity,'weightGrams',"weightGrams"))
+    SELECT id,trip,assigned,done,gps,max("pricingStatus") AS "pricingStatus",max("quoteVersion") AS "quoteVersion",max("quotedProductPiasters") AS "quotedProductPiasters",max("deliveryFeePiasters") AS "deliveryFeePiasters",max("quotedAt") AS "quotedAt",max("priceApprovedAt") AS "priceApprovedAt",min("seenAt") AS "seenAt",min("driverName") AS "driverName",min("acceptedAt") AS "acceptedAt",min("estimatedArrival") AS "estimatedArrival",min("departedAt") AS "departedAt",min("completedAt") AS "completedAt",min("customerPhone") AS "customerPhone",min(location) AS location,min("mapPin") AS "mapPin", min(title) AS title, min("createdAt") AS "createdAt",
+      jsonb_agg(jsonb_strip_nulls(jsonb_build_object('title',title,'alternate',alternate,'quantity',quantity,'weightGrams',"weightGrams",'estimatedPiasters',"estimatedPiasters",'estimateFrom',"estimateFrom"))
         ORDER BY title,"productId") AS lines
       FROM localized GROUP BY id,"sellerId",trip,assigned,done,gps ORDER BY (trip IS NOT NULL AND NOT done) DESC,assigned DESC,min("createdAt") DESC, id`;
   }
@@ -247,13 +287,13 @@ export class EgyptController {
             : grams != null) throw new ConflictException('Invalid sale unit or weight');
         }
         const count =
-          await tx.$executeRaw`INSERT INTO "EgyptDelivery" (id,"orderId","sellerId","productId",title,quantity,"weightGrams","customerPhone",location,"mapPin")
-          SELECT gen_random_uuid(), ${body.id}::uuid, ${buyer}, p.id, p.title, line.quantity, line."weightGrams", ${body.customerPhone}, ${body.location}, ${body.mapPin ?? null}
+          await tx.$executeRaw`INSERT INTO "EgyptDelivery" (id,"orderId","sellerId","productId",title,quantity,"weightGrams","customerPhone",location,"mapPin",price,"priceFrom")
+          SELECT gen_random_uuid(), ${body.id}::uuid, ${buyer}, p.id, p.title, line.quantity, line."weightGrams", ${body.customerPhone}, ${body.location}, ${body.mapPin ?? null}, CASE WHEN p."priceUpdatedAt" IS NOT NULL THEN p.price END, CASE WHEN p."priceUpdatedAt" IS NOT NULL THEN p."priceFrom" ELSE false END
           FROM jsonb_to_recordset(${JSON.stringify(body.items)}::jsonb) AS line("productId" text,quantity integer,"weightGrams" integer)
           JOIN "EgyptProduct" p ON p.id=line."productId" AND ${listed}`;
         if (count !== body.items.length) throw new NotFoundException();
         await tx.dispatch.create({
-          data: { buyerId: buyer, orderId: body.id },
+          data: { buyerId: buyer, orderId: body.id, pricingStatus: 'PENDING' },
         });
       }
       return { id: body.id };

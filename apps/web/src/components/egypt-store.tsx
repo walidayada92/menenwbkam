@@ -2,6 +2,8 @@
 import { CourierLoader } from "./courier-loader";
 import { DeliveryAddress } from "./delivery-address";
 import { Trip } from "./trip";
+import { PriceQuote } from "./price-quote";
+import { estimateText } from "./pricing";
 import { useCallback, useRef, useEffect, useState } from "react";
 import { CatalogAdmin, type Product } from "./catalog-admin";
 import { Shopping, formatWeight } from "./cart";
@@ -231,6 +233,7 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
                   refresh={refresh}
                 />
               )}
+              <PriceQuote item={item} ar={ar} driver={role === "DELIVERY"} refresh={refresh} />
               <div className="contact">
                 <bdi>#{item.id.slice(0, 8)}</bdi>
                 {item.customerPhone && (
@@ -256,6 +259,7 @@ export function Store({ locale, orders }: { locale: string; orders: boolean }) {
                         {(!ar && line.alternate) || line.title}
                       </strong>
                       <bdi>{line.weightGrams ? formatWeight(line.weightGrams, ar) : `× ${line.quantity}`}</bdi>
+                      {item.pricingStatus && item.pricingStatus !== "LEGACY" && <small className="estimate-price">{estimateText(line.estimatedPiasters, line.estimateFrom, ar)}</small>}
                     </div>
                   ),
                 )}

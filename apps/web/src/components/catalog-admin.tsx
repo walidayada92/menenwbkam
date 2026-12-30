@@ -8,6 +8,7 @@ import { groupOf, illustration, normalize } from "./departments";
 import { sectionName, sections } from "./sections";
 import type { Item } from "./market";
 import { formatWeight, weightSteps } from "./cart";
+import { estimateText, priceDate, parseEgp } from "./pricing";
 
 export type Product = Item & { enabled: boolean; section: string; menouf?: string[] };
 const path = "egypt/admin/products";
@@ -59,7 +60,7 @@ export function CatalogAdmin({
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [revision, bump] = useState(0);
-  const [mode, setMode] = useState<"add" | "driver" | "remove">("add");
+  const [mode, setMode] = useState<"add" | "driver" | "remove" | "price">("add");
   const [selected, select] = useState<Product>();
   const panel = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -237,16 +238,21 @@ export function CatalogAdmin({
                     <bdi dir="ltr">{r.barcode}</bdi>
                   </small>
                 )}
+                <div className="product-estimate">
+                  <span className="estimate-price">{estimateText(r.pricePiasters, r.priceFrom, ar)}{r.pricePiasters != null ? (r.soldByWeight ? t(" / كجم", " / kg") : t(" / قطعة", " / item")) : ""}</span>
+                  {r.priceUpdatedAt && <small>{priceDate(r.priceUpdatedAt, ar)}</small>}
+                  <button type="button" disabled={busy} onClick={() => open("price", r)}>{t("تعديل السعر", "Edit price")}</button>
+                </div>
                 <label className="toggle" style={{ display: "flex", gap: 6, alignItems: "center" }}>
                   <input type="checkbox" disabled={busy} checked={r.soldByWeight ?? false}
                     onChange={(e) => {
                       const soldByWeight = e.target.checked;
                       run(async () => {
-                        const updated = await api<Pick<Product, "soldByWeight" | "weightStepGrams">>(path + "/" + encodeURIComponent(r.id) + "/sale-mode", {
+                        const updated = await api<Pick<Product, "soldByWeight" | "weightStepGrams" | "pricePiasters" | "priceUpdatedAt" | "priceFrom">>(path + "/" + encodeURIComponent(r.id) + "/sale-mode", {
                           method: "POST", body: JSON.stringify({ soldByWeight }),
                         });
                         setRows(old => old.map(p => p.id === r.id ? { ...p, ...updated } : p));
-                        setMessage(t("تم تحديث وحدة البيع.", "Sale unit updated."));
+                        setMessage(t("تم تحديث وحدة البيع. راجع السعر وفق الوحدة الجديدة.", "Sale unit updated. Recheck the price for the new unit."));
                       });
                     }} />
                   {t("يباع بالوزن", "Sold by weight")}
@@ -257,7 +263,7 @@ export function CatalogAdmin({
                     onChange={e => {
                       const weightStepGrams = Number(e.target.value);
                       run(async () => {
-                        const updated = await api<Pick<Product, "soldByWeight" | "weightStepGrams">>(path + "/" + encodeURIComponent(r.id) + "/sale-mode", {
+                        const updated = await api<Pick<Product, "soldByWeight" | "weightStepGrams" | "pricePiasters" | "priceUpdatedAt" | "priceFrom">>(path + "/" + encodeURIComponent(r.id) + "/sale-mode", {
                           method: "POST", body: JSON.stringify({ soldByWeight: true, weightStepGrams }),
                         });
                         setRows(old => old.map(p => p.id === r.id ? { ...p, ...updated } : p));
@@ -382,11 +388,22 @@ export function CatalogAdmin({
                 });
                 setRows(rows.filter((x) => x.id !== selected.id));
                 setMessage(t("تم حذف المنتج.", "Product deleted."));
+              } else if (mode === "price" && selected) {
+                const pricePiasters = parseEgp(data.estimate);
+                if (pricePiasters === 0) throw new Error("Invalid price");
+                const updated = await api<Pick<Product, "pricePiasters" | "priceUpdatedAt" | "priceFrom">>(path + "/" + encodeURIComponent(selected.id) + "/price", {
+                  method: "POST", body: JSON.stringify({ pricePiasters, priceFrom: data.priceFrom === "on" }),
+                });
+                setRows(old => old.map(p => p.id === selected.id ? { ...p, ...updated } : p));
+                setMessage(t("تم تحديث السعر التقريبي.", "Estimated price updated."));
               } else {
+                const pricePiasters = parseEgp(data.estimate);
+                if (pricePiasters === 0) throw new Error("Invalid price");
                 const product = await api<Product>(path, {
                   method: "POST",
                   body: JSON.stringify({
-                    ...data,
+                    title: data.title, alternate: data.alternate, section: data.section, barcode: data.barcode,
+                    pricePiasters, priceFrom: data.priceFrom === "on",
                     enabled: data.enabled === "on",
                     soldByWeight: data.soldByWeight === "on",
                     weightStepGrams: data.weightStepGrams ? Number(data.weightStepGrams) : undefined,
@@ -417,6 +434,16 @@ export function CatalogAdmin({
                   "Existing orders will be preserved.",
                 )}
               </p>
+            </>
+          ) : mode === "price" && selected ? (
+            <>
+              <h2>{t("تعديل السعر التقريبي", "Edit estimated price")}</h2>
+              <strong>{name(selected)}</strong>
+              <label>{selected.soldByWeight ? t("السعر لكل كيلو (ج.م)", "Price per kg (EGP)") : t("سعر القطعة (ج.م)", "Price per item (EGP)")}
+                <input type="number" name="estimate" min="0.01" max="1000000" step="0.01" defaultValue={selected.pricePiasters != null ? (selected.pricePiasters / 100).toFixed(2) : ""} />
+              </label>
+              <small>{t("اترك السعر فارغًا إذا لم يكن معروفًا.", "Leave blank if the price is unknown.")}</small>
+              <label className="toggle"><input name="priceFrom" type="checkbox" defaultChecked={selected.priceFrom} />{t("سعر يبدأ من", "Starting-from price")}</label>
             </>
           ) : mode === "driver" ? (
             <>
@@ -488,6 +515,10 @@ export function CatalogAdmin({
                   {weightSteps.map(g => <option key={g} value={g}>{formatWeight(g, ar)}</option>)}
                 </select>
               </label>
+              <label>{t("السعر التقريبي (ج.م للقطعة أو للكيلو إذا كان بالوزن)", "Estimated EGP per piece or kg if sold by weight")}
+                <input type="number" name="estimate" min="0.01" max="1000000" step="0.01" />
+              </label>
+              <label className="toggle"><input name="priceFrom" type="checkbox" />{t("سعر يبدأ من", "Starting-from price")}</label>
               <label className="toggle">
                 <input type="checkbox" name="enabled" defaultChecked />
                 {t("إظهار للمشترين", "Visible to buyers")}
