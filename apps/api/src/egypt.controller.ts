@@ -236,7 +236,7 @@ export class EgyptController {
   @Post('trips/:id/receipts')
   async uploadReceipt(@Req() req: AuthRequest, @Param('id',ParseUUIDPipe) id:string, @Body() body:ReceiptUpload) {
     const image=Buffer.from(body.image,'base64');
-    if (image.length<4 || image.length>450000 || image[0]!==255 || image[1]!==216 || image.at(-2)!==255 || image.at(-1)!==217)
+    if (image.length<4 || image.length>450000 || image[0]!==255 || image[1]!==216 || image[image.length-2]!==255 || image[image.length-1]!==217)
       throw new BadRequestException('A JPEG image of at most 450 KB is required');
     return prisma.$transaction(async tx => {
       const trip=await lockTrip(tx,id);

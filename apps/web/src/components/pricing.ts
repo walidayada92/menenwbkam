@@ -15,7 +15,7 @@ export function lineEstimate(p: EstimateProduct, quantity: number, grams?: numbe
   return Number.isSafeInteger(total) && total >= 0 ? total : null;
 }
 export function estimateText(value: number | null | undefined, from: boolean | undefined, ar: boolean) {
-  return value == null ? (ar ? "السعر عند تأكيد الطلب" : "Price on confirmation") :
+  return value == null ? (ar ? "السعر حسب الفاتورة" : "Price per receipt") :
     (from ? (ar ? "ابتداءً من " : "From ") : (ar ? "حوالي " : "About ")) + egp(value, ar);
 }
 export function priceDate(value: string, ar: boolean) {
