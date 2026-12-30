@@ -32,7 +32,7 @@ class Listings {
 class Visibility {
   @IsBoolean() enabled!: boolean;
 }
-const weightSteps = [50, 100, 125, 250, 500, 1000, 2000];
+const weightSteps = [50, 100, 125, 250, 500, 750, 1000, 2000, 2500];
 class SaleMode {
   @IsBoolean() soldByWeight!: boolean;
   @IsOptional() @IsIn(weightSteps) weightStepGrams?: number;

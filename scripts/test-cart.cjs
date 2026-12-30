@@ -16,6 +16,21 @@ await c.query(`CREATE TYPE "UserRole" AS ENUM ('ADMIN','SELLER','SHOPPER'); CREA
 for(const migration of ["20261216000000_egypt_delivery","20261216010000_optional_catalog_prices","20261224000000_egypt_cart","20261224010000_egypt_roles","20261224020000_egypt_addresses","20261224030000_buyer_role","20261224030100_buyer_accounts","20261227000000_dispatch","20261227010000_delivery_timeline","20261230010000_egypt_weight_ordering","20261230020000_egypt_weight_steps"]){
 await c.query(readFileSync("packages/database/prisma/migrations/"+migration+"/migration.sql","utf8"));
 }
+// Existing catalog fixture: migrate only explicit average piece weights.
+await c.query(`INSERT INTO "EgyptProduct"(id,title,section,source,"soldByWeight") VALUES
+ ('yellow-melon','بطيخ اصفر وزن متوسط وزن القطعه 2.5كيلو','Fruit','{}',true),
+ ('cantaloupe','شهد بالوزن متوسط القطعه 750جرام','Fruit','{}',true),
+ ('pack','سكر عبوة 2.5 كيلو','Food','{}',false),
+ ('manual','بطيخ اصفر وزن متوسط وزن القطعه 2.5كيلو','Fruit','{}',true)`);
+await c.query(`UPDATE "EgyptProduct" SET "weightStepGrams"=500 WHERE id='manual'`);
+await c.query(readFileSync("packages/database/prisma/migrations/20261230030000_egypt_average_piece_weights/migration.sql","utf8"));
+assert.deepEqual((await c.query(`SELECT id,"soldByWeight","weightStepGrams" FROM "EgyptProduct" WHERE id IN ('yellow-melon','cantaloupe','pack','manual') ORDER BY id`)).rows,[
+ {id:'cantaloupe',soldByWeight:true,weightStepGrams:750},
+ {id:'manual',soldByWeight:true,weightStepGrams:500},
+ {id:'pack',soldByWeight:false,weightStepGrams:1000},
+ {id:'yellow-melon',soldByWeight:true,weightStepGrams:2500}
+]);
+await c.query(`DELETE FROM "EgyptProduct" WHERE id IN ('yellow-melon','cantaloupe','pack','manual')`);
 assert.equal((await c.query(`SELECT * FROM "User" WHERE role='BUYER'`)).rowCount,2);
 assert.equal((await c.query(`INSERT INTO "User"(id) VALUES ('new') RETURNING role`)).rows[0].role,'BUYER');
 await assert.rejects(c.query(`INSERT INTO "User"(id,role) VALUES ('bad','SELLER')`),e=>e.code==='23514');
@@ -109,7 +124,15 @@ INSERT INTO "EgyptProduct"(id,title,section,source,"soldByWeight","weightStepGra
 assert.equal((await api.products()).find(p=>p.id==="weight").soldByWeight,true);
 assert.equal((await api.products()).find(p=>p.id==="weight").weightStepGrams,250);
 const suggested = await c.query(`SELECT egypt_suggest_weight_step('جبنه رومى','') AS cheese, egypt_suggest_weight_step('بصل طازج ابيض','') AS onion, egypt_suggest_weight_step('فلفل اسمر ناعم','') AS spice, egypt_suggest_weight_step('لحم بلدى','') AS meat, egypt_suggest_weight_step('بصل ناعم','') AS onionPowder`);
-assert.deepEqual(suggested.rows[0],{cheese:125,onion:1000,spice:50,meat:500,onionpowder:50});
+assert.deepEqual(suggested.rows[0],{cheese:125,onion:1000,spice:50,meat:500,onionpowder:50}); // ordinary portions remain unchanged
+const pieceDefaults = await c.query(`SELECT egypt_suggest_weight_step('بطيخ اصفر وزن متوسط وزن القطعة ٢٫٥ كيلو','') AS melon, egypt_suggest_weight_step('شهد بالوزن متوسط القطعه 750جرام','') AS cantaloupe`);
+assert.deepEqual(pieceDefaults.rows[0], {melon:2500,cantaloupe:750});
+await c.query(`INSERT INTO "EgyptProduct"(id,title,section,source,"soldByWeight","weightStepGrams") VALUES ('melon','Yellow melon','Fruit','{"menouf":["Aljelany"]}',true,2500)`);
+assert.equal((await api.products()).find(p=>p.id==="melon").weightStepGrams,2500);
+await assert.rejects(api.checkout(req,{...order,id:randomUUID(),items:[{productId:"melon",quantity:1,weightGrams:1000}]}),e=>e.status===409);
+const melonOrder={...order,id:randomUUID(),items:[{productId:"melon",quantity:1,weightGrams:5000}]};
+await api.checkout(req,melonOrder);
+assert.deepEqual((await api.deliveries(req)).find(o=>o.id===melonOrder.id).lines,[{title:"Yellow melon",quantity:1,weightGrams:5000}]);
 const weighed={...order,id:randomUUID(),items:[{productId:"weight",quantity:1,weightGrams:750},{productId:"2",quantity:2}]};
 for(const items of [[{productId:"weight",quantity:1}],[{productId:"weight",quantity:2,weightGrams:500}],[{productId:"weight",quantity:1,weightGrams:50001}],[{productId:"weight",quantity:1,weightGrams:125}],[{productId:"2",quantity:1,weightGrams:500}]]){
   await assert.rejects(api.checkout(req,{...weighed,id:randomUUID(),items}),e=>e.status===409);

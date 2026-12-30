@@ -7,7 +7,7 @@ import { Market, type Item } from "./market";
 
 type Basket = { id: string; counts: Record<string, number>; weights: Record<string, number> };
 const validWeight = (g: number) => Number.isInteger(g) && g >= 1 && g <= 50000;
-export const weightSteps = [50, 100, 125, 250, 500, 1000, 2000];
+export const weightSteps = [50, 100, 125, 250, 500, 750, 1000, 2000, 2500];
 const stepOf = (item: Item) => item.weightStepGrams ?? 1000;
 const validPortion = (item: Item, grams: number) => validWeight(grams) && grams % stepOf(item) === 0;
 export function formatWeight(grams: number, ar: boolean) {
@@ -30,10 +30,13 @@ function WeightQuantity({ item, cart }: { item: Item; cart: Controls }) {
   const n = grams / step;
   const title = (!ar && item.alternate) || item.title;
   const unit = formatWeight(step, ar);
+  const averagePiece = (step === 2500 || step === 750) &&
+    /متوسط\s+(?:وزن\s+)?القطع[هة]|average\s+(?:piece\s+weight|weight\s+per\s+piece)/iu
+      .test([item.title, item.alternate].filter(Boolean).join(" "));
   const nf = new Intl.NumberFormat(ar ? "ar-EG" : "en-EG");
   return (
     <div className="weight-control">
-      <small className="weight-unit">{unit} {ar ? "/ وحدة" : "/ unit"}</small>
+      <small className="weight-unit">{averagePiece ? (ar ? "حوالي " : "About ") : ""}{unit} {averagePiece ? (ar ? "/ قطعة" : "/ piece") : (ar ? "/ وحدة" : "/ unit")}</small>
       {n ? (
         <>
           <div className="stepper" dir="ltr">
@@ -45,7 +48,7 @@ function WeightQuantity({ item, cart }: { item: Item; cart: Controls }) {
               aria-label={(ar ? "زيادة " : "Increase ") + title + " · " + unit}
               onClick={() => changeWeight(item.id, grams + step)}>+</button>
           </div>
-          <strong className="weight-total" aria-live="polite">{ar ? "الإجمالي: " : "Total: "}{formatWeight(grams, ar)}</strong>
+          <strong className="weight-total" aria-live="polite">{averagePiece ? (ar ? "الإجمالي التقريبي: " : "Approx. total: ") : (ar ? "الإجمالي: " : "Total: ")}{formatWeight(grams, ar)}</strong>
         </>
       ) : (
         <button type="button" className="order" disabled={busy}
